@@ -159,6 +159,10 @@ class RewriteExampleSource:
     # -- telemetry ----------------------------------------------------------
 
     def report(self) -> dict[str, Any]:
+        """
+        What the source has done since the run began: documents read, pairs
+        emitted, each kind of skip, and the share of pairs per profile.
+        """
         emitted = self.pairs_emitted
         return {
             "documents_read": self.documents_read,
@@ -192,6 +196,10 @@ class RewriteExampleSource:
     # -- Resumable protocol (training/src/checkpoint.py) ---------------------
 
     def state_dict(self) -> dict[str, Any]:
+        """
+        The record stream's position, the corruption RNG and the counters, as
+        plain JSON-serialisable values.
+        """
         version, internal_state, gauss_next = self.rng.getstate()
         return {
             "records": self.records.state_dict(),
@@ -209,6 +217,10 @@ class RewriteExampleSource:
         }
 
     def load_state_dict(self, state: Mapping[str, Any]) -> None:
+        """
+        Resume from `state_dict()`. Counters absent from `state` start at zero,
+        so a state saved without them still loads.
+        """
         self.records.load_state_dict(state["records"])
         version, internal_state, gauss_next = state["rng"]
         self.rng.setstate((version, tuple(internal_state), gauss_next))
@@ -226,6 +238,7 @@ class RewriteExampleSource:
 
 
 def _safe_divide(numerator: float, denominator: float) -> float:
+    """`numerator / denominator`, or 0.0 before anything has been counted."""
     return 0.0 if denominator == 0 else numerator / denominator
 
 
