@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.text import is_prose_line, protected_spans, split_line
+from src.text import Piece, count_prose_words, is_prose_line, protected_spans, split_line
 
 
 def test_pieces_concatenate_back_to_the_line():
@@ -58,6 +58,18 @@ def test_ordinary_words_and_contractions_are_words():
     assert kinds["cat"] == "word"
 
 
+def test_accented_words_are_words():
+    pieces = split_line("café naïve résumé")
+    assert [piece.kind for piece in pieces if not piece.text.isspace()] == ["word"] * 3
+
+
+def test_a_piece_is_edited_only_once_its_output_differs():
+    piece = Piece("word", "their")
+    assert piece.out == "their" and not piece.edited
+    piece.out = "there"
+    assert piece.edited
+
+
 def test_punctuation_is_one_piece_per_character():
     pieces = [piece for piece in split_line("well, no...") if piece.kind == "punct"]
     assert [piece.text for piece in pieces] == [",", ".", ".", "."]
@@ -97,6 +109,23 @@ def test_running_text_is_prose(line):
 )
 def test_structure_and_code_are_not_prose(line):
     assert not is_prose_line(line)
+
+
+def test_the_word_minimum_is_inclusive():
+    assert is_prose_line("the cat sat down", min_words=4)
+    assert not is_prose_line("the cat sat", min_words=4)
+    assert is_prose_line("the cat sat", min_words=3)
+
+
+def test_indentation_does_not_change_the_verdict():
+    assert is_prose_line("    The quarterly report showed strong growth in the market.")
+    assert not is_prose_line("    def parse(line):")
+
+
+def test_prose_words_leave_out_protected_spans():
+    """Identifiers, numbers and URLs are not words an operator may edit."""
+    line = "Run json.loads(line) on the 3 files at https://x.io now"
+    assert count_prose_words(line) == 7
 
 
 def test_protected_spans_are_reported_in_order():
