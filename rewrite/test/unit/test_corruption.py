@@ -15,6 +15,7 @@ Ordered by how badly a regression would hurt:
 
 from __future__ import annotations
 
+import json
 import random
 
 import pytest
@@ -213,6 +214,7 @@ def test_removing_punctuation_never_merges_two_words():
         {"operator_weights": {name: 0.0 for name in OPERATORS}},
         {"operator_weights": {"typo": -1.0}},
         {"min_prose_words": 0},
+        {"min_words_per_line": 0},
     ],
 )
 def test_a_configuration_that_cannot_run_is_refused(bad):
@@ -223,3 +225,31 @@ def test_a_configuration_that_cannot_run_is_refused(bad):
 def test_a_profile_with_inverted_rates_is_refused():
     with pytest.raises(RewriteConfigError):
         Profile("x", 1.0, 0.5, 0.1, 0.0, 0.0, 0.0)
+
+
+@pytest.mark.parametrize(
+    "fields",
+    [
+        dict(weight=0.0),
+        dict(min_rate=-0.1),
+        dict(max_rate=1.5),
+        dict(lowercase_probability=1.1),
+        dict(strip_punctuation_probability=-0.5),
+        dict(run_on_probability=2.0),
+    ],
+)
+def test_a_profile_outside_its_ranges_is_refused(fields):
+    values = dict(name="x", weight=1.0, min_rate=0.1, max_rate=0.2, lowercase_probability=0.0,
+                  strip_punctuation_probability=0.0, run_on_probability=0.0)
+    with pytest.raises(RewriteConfigError):
+        Profile(**{**values, **fields})
+
+
+def test_the_configuration_records_as_json_and_names_every_profile():
+    config = CorruptionConfig()
+    recorded = json.loads(json.dumps(config.to_dict()))
+    assert [profile["name"] for profile in recorded["profiles"]] == [
+        profile.name for profile in config.profiles
+    ]
+    assert recorded["operator_weights"] == dict(DEFAULT_OPERATOR_WEIGHTS)
+    assert recorded["identity_fraction"] == config.identity_fraction
