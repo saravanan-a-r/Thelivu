@@ -27,6 +27,8 @@ from src.corruption import (
     CorruptionConfig,
     Corruptor,
     Profile,
+    _match_case,
+    _weighted_index,
 )
 from src.errors import RewriteConfigError
 from src.text import protected_spans
@@ -253,3 +255,52 @@ def test_the_configuration_records_as_json_and_names_every_profile():
     ]
     assert recorded["operator_weights"] == dict(DEFAULT_OPERATOR_WEIGHTS)
     assert recorded["identity_fraction"] == config.identity_fraction
+
+
+# -- helpers the determinism depends on --------------------------------------
+
+
+class CountingRandom(random.Random):
+    """A `Random` that counts its `random()` calls."""
+
+    def __init__(self, seed: int) -> None:
+        super().__init__(seed)
+        self.calls = 0
+
+    def random(self) -> float:
+        self.calls += 1
+        return super().random()
+
+
+def test_a_weighted_draw_uses_exactly_one_random_number():
+    """The replay guarantee rests on a fixed number of draws per decision."""
+    rng = CountingRandom(3)
+    for _ in range(50):
+        _weighted_index(rng, [4.0, 3.0, 0.0, 1.5])
+    assert rng.calls == 50
+
+
+def test_a_zero_weight_is_never_drawn():
+    rng = random.Random(5)
+    drawn = {_weighted_index(rng, [1.0, 0.0, 2.0]) for _ in range(2000)}
+    assert drawn == {0, 2}
+
+
+def test_a_weighted_draw_follows_the_weights():
+    rng = random.Random(11)
+    draws = [_weighted_index(rng, [1.0, 3.0]) for _ in range(20000)]
+    assert draws.count(1) / len(draws) == pytest.approx(0.75, abs=0.02)
+
+
+@pytest.mark.parametrize(
+    ("original", "replacement", "expected"),
+    [
+        ("their", "there", "there"),
+        ("Their", "there", "There"),
+        ("THEIR", "there", "THERE"),
+        ("A", "an", "An"),  # a lone capital is a sentence start, not shouting
+        ("Its", "it's", "It's"),
+    ],
+)
+def test_a_replacement_takes_the_case_of_the_word_it_replaces(original, replacement, expected):
+    assert _match_case(original, replacement) == expected
