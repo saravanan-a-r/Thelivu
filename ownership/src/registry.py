@@ -3,9 +3,10 @@ Which techniques are switched on, and how one gets built.
 
 This is the whole plug-and-play mechanism, and it is deliberately small: a
 table from name to builder, and one function that reads the config and returns
-the observers a run should notify. Adding technique 2, 3 or 4 means writing its
-module and adding one line to `BUILDERS` — no change to `training/`, and no
-change to anything already in this package.
+the observers a run should notify. Adding a technique that runs at checkpoint
+time means writing its module and adding one line to `BUILDERS` — no change to
+`training/`, and no change to anything already in this package. A technique
+that is not a checkpoint observer is named in `NON_OBSERVER_TECHNIQUES` instead.
 
 Configuration lives in `ownership_config.yml` at the project root:
 
