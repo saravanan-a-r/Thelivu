@@ -73,7 +73,7 @@ techniques:
     # Cadence of the `signature_matched` / `signature_min_margin` log line.
     log_every: 1000
 
-  # --- 4. Spread-spectrum weight watermark ----------------------------- TODO
+  # --- 4. Spread-spectrum weight watermark (planned) ------------------------
   # A small secret perturbation spread over millions of ordinary weights,
   # applied once to the finished model after step 90,000, never during
-  # training.
+  # training. Not built yet, so it has no settings here.
