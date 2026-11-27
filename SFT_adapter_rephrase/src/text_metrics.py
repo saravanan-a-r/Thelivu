@@ -72,10 +72,18 @@ def words(text: str) -> list[str]:
 
 
 def _ngrams(tokens: list[str], n: int) -> list[str]:
+    """Every run of `n` consecutive tokens, space-joined, in order."""
     return [" ".join(tokens[i:i + n]) for i in range(len(tokens) - n + 1)]
 
 
 def _sari_ngram(source: list[str], candidate: list[str], references: list[list[str]], num_refs: int):
+    """
+    SARI's three parts for one n-gram order: (keep F1, deletion precision, add F1).
+
+    Source and candidate counts are scaled by the number of references, as in
+    the HuggingFace implementation, so they compare with the summed reference
+    counts.
+    """
     reference_counter = Counter(g for ref in references for g in ref)
     source_rep = Counter({g: c * num_refs for g, c in Counter(source).items()})
     candidate_rep = Counter({g: c * num_refs for g, c in Counter(candidate).items()})
@@ -201,12 +209,14 @@ def span_preservation(source: str, output: str) -> float | None:
 
 
 def has_loop(text: str, n: int = 3, min_count: int = 3) -> bool:
+    """Whether any word `n`-gram occurs at least `min_count` times (the greedy-loop failure)."""
     tokens = words(text)
     grams = Counter(tuple(tokens[i:i + n]) for i in range(len(tokens) - n + 1))
     return any(count >= min_count for count in grams.values())
 
 
 def novel_word_rate(source: str, output: str) -> float | None:
+    """Share of output words that never occur in the source; None for an output with no words."""
     output_words = words(output)
     if not output_words:
         return None
@@ -226,4 +236,5 @@ def distinct_n(texts: Iterable[str], n: int = 2) -> float:
 
 
 def length_ratio(source: str, output: str) -> float:
+    """Output characters over source characters; an empty source counts as one character."""
     return len(output) / max(len(source), 1)
