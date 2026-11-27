@@ -55,3 +55,44 @@ def test_loop_detection_and_novel_words():
     assert not tm.has_loop("I am not sure. I am quite sure now.")
     assert tm.novel_word_rate("the report is due friday", "the report is due friday") == 0.0
     assert tm.novel_word_rate("the report is due friday", "the invoice is due friday") == pytest.approx(0.2)
+
+
+def test_13a_tokenization_splits_punctuation_but_not_numbers():
+    """sacreBLEU's '13a' rules: '.' and ',' stay inside numbers, a dash after a digit splits."""
+    assert tm.tokenize_13a("Hello, world.") == "Hello , world ."
+    assert tm.tokenize_13a("It costs $3.50 or 1,000 &amp; more") == "It costs $ 3.50 or 1,000 & more"
+    assert tm.tokenize_13a("pages 10-20") == "pages 10 - 20"
+    assert tm.tokenize_13a("line one\nline two") == "line one line two"
+
+
+def test_words_are_lowercased_and_keep_one_apostrophe_suffix():
+    assert tm.words("Don't STOP at 42!") == ["don't", "stop", "at", "42"]
+
+
+def test_chrf_edge_cases():
+    assert tm.sentence_chrf("", "") == 100.0
+    assert tm.sentence_chrf("abc", "") == 0.0
+    assert tm.sentence_chrf("", "abc") == 0.0
+    assert 0.0 < tm.sentence_chrf("the cat sat", "the cat sat down") < 100.0
+
+
+def test_loop_needs_the_full_count_of_repeats():
+    assert not tm.has_loop("a b c a b c")
+    assert tm.has_loop("a b c a b c a b c")
+    assert tm.has_loop("no no no no no")
+    assert not tm.has_loop("")
+
+
+def test_novel_word_rate_of_an_output_without_words_is_none():
+    assert tm.novel_word_rate("the report", "...") is None
+
+
+def test_distinct_n_counts_unique_ngrams_across_outputs():
+    assert tm.distinct_n([]) == 0.0
+    assert tm.distinct_n(["a b c", "d e f"]) == 1.0
+    assert tm.distinct_n(["a b", "a b"]) == pytest.approx(0.5)  # one bigram, seen twice
+
+
+def test_length_ratio_is_output_over_source_characters():
+    assert tm.length_ratio("abcd", "ab") == pytest.approx(0.5)
+    assert tm.length_ratio("", "abc") == pytest.approx(3.0)
