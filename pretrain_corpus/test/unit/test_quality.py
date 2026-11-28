@@ -1,6 +1,16 @@
 from __future__ import annotations
 
-from src.quality import KEEP, QualityFilter, assess, is_english, latin_ratio, stopword_ratio
+import pytest
+
+from src.quality import (
+    KEEP,
+    QualityFilter,
+    QualityThresholds,
+    assess,
+    is_english,
+    latin_ratio,
+    stopword_ratio,
+)
 
 GOOD_PROSE = (
     "The committee reviewed the quarterly roadmap and agreed that the next "
@@ -33,6 +43,39 @@ def test_mostly_digits_is_dropped():
     # check, so the specific reason string isn't guaranteed -- what matters
     # is that it's rejected at all.
     assert assess(text) != KEEP
+
+
+# The reason strings are what a run manifest reports per source, so a renamed
+# or reordered check changes every comparison with an earlier download.
+@pytest.mark.parametrize(
+    ("text", "reason"),
+    [
+        (" ".join(["a b c d"] * 10), "mean_word_length_low"),
+        (" ".join(["internationalization-of-responsibilities"] * 20), "mean_word_length_high"),
+        (
+            GOOD_PROSE + " 1234567890123 98765432101234 5555555555555 12345678901 23456789012 "
+            "34567890123 45678901234 56789012345 67890123456 78901234567 89012345678",
+            "mostly_digits",
+        ),
+        (
+            "Комитет рассмотрел квартальную дорожную карту и согласился что следующий "
+            "выпуск должен уделить внимание надежности а не новым функциям",
+            "not_latin_script",
+        ),
+        (
+            "Lorem ipsum dolor sit amet consectetur adipiscing elit sed eiusmod tempor "
+            "incididunt labore dolore magna aliqua enim minim veniam quis nostrud",
+            "not_english_prose",
+        ),
+    ],
+)
+def test_each_rejection_names_its_reason(text, reason):
+    assert assess(text) == reason
+
+
+def test_the_word_limit_comes_from_the_thresholds():
+    assert assess(GOOD_PROSE, QualityThresholds(max_words=20)) == "too_long"
+    assert assess(GOOD_PROSE, QualityThresholds(max_words=40)) == KEEP
 
 
 def test_english_prose_is_english():
@@ -79,3 +122,16 @@ def test_quality_filter_disabled_accepts_everything():
     assert qf.accept("### *** ###")
     assert qf.kept == 2
     assert qf.rejected == {}
+
+
+def test_quality_filter_report_totals_its_rejections():
+    qf = QualityFilter()
+    qf.accept(GOOD_PROSE)
+    qf.accept("Hello there.")
+    qf.accept(" ".join(["a b c d"] * 10))
+    assert qf.as_dict() == {
+        "enabled": True,
+        "kept": 1,
+        "rejected_total": 2,
+        "rejected_by_reason": {"mean_word_length_low": 1, "too_short": 1},
+    }
