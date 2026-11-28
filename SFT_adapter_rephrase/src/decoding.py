@@ -201,6 +201,10 @@ def beam_decode(
     num_beams: int,
     length_penalty: float,
 ) -> DecodeResult:
+    """
+    Beam search through the model package's `beam_generate`. Each row is cut
+    at its first EOS and its padding dropped; there is no n-gram ban here.
+    """
     output = rephrase_model.beam_generate(
         model,
         encoder_input_ids,

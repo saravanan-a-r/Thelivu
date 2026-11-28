@@ -34,6 +34,8 @@ DEFAULT_DECODING = DecodingConfig(
 
 
 class RephraseAdapter:
+    """A base model with one style adapter attached, in eval mode, and the codec that frames its input."""
+
     def __init__(self, model, codec: TextCodec, device: torch.device) -> None:
         self.model = model.eval()
         self.codec = codec
@@ -64,6 +66,13 @@ class RephraseAdapter:
         tokenizer_dir: str | Path = DEFAULT_TOKENIZER_DIR,
         device: str = "cpu",
     ) -> "RephraseAdapter":
+        """
+        Load the adapter in `adapter_dir` onto its base checkpoint.
+
+        The style token and, unless `base_checkpoint` is given, the base come
+        from the adapter's own config; the adapter refuses weights other than
+        the ones it was trained on.
+        """
         document = read_adapter_config(adapter_dir)
         style_token = document.get("style_token")
         if not style_token:
