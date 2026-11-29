@@ -3,7 +3,7 @@ Turning corpus files on disk into a stream of plain text lines.
 
 Scope
 -----
-This module is deliberately dumb: discover files, say which source each one
+This module is deliberately minimal: discover files, say which source each one
 came from, and turn each raw file line into zero or more text segments. It has
 no opinion about sampling, about *what* share a source should get, or about
 train/eval splitting — that machinery already
