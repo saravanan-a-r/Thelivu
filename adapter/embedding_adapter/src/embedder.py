@@ -101,6 +101,11 @@ class TextChunk:
 
 
 class TextEmbedder:
+    """
+    Text to unit vectors with the base encoder and, when one is loaded, the
+    embedding adapter. Build it with `from_pretrained`.
+    """
+
     def __init__(
         self,
         base: BaseModel,
@@ -156,6 +161,7 @@ class TextEmbedder:
 
     @property
     def encoder(self) -> nn.Module:
+        """The encoder the vectors come from, with the adapter attached when one is loaded."""
         return self.base.encoder
 
     @property
@@ -167,6 +173,7 @@ class TextEmbedder:
 
     @property
     def dimension(self) -> int:
+        """The full vector size, the base model's `d_model`."""
         return self.base.config.d_model
 
     @property
@@ -196,6 +203,11 @@ class TextEmbedder:
     def encode_queries(
         self, texts: Sequence[str], *, dim: int | None = None, max_tokens: int | None = None
     ) -> torch.Tensor:
+        """
+        Unit vectors for search queries, float32 [texts, dim] on the CPU. Each
+        query gets the adapter's query prefix and is cut to `max_tokens`
+        (default: the adapter's `max_query_tokens`).
+        """
         limit = max_tokens or self.contract["max_query_tokens"]
         return self._encode(list(texts), self.contract["query_prefix"], limit, dim)
 
@@ -207,6 +219,12 @@ class TextEmbedder:
         dim: int | None = None,
         max_tokens: int | None = None,
     ) -> torch.Tensor:
+        """
+        Unit vectors for passages, float32 [texts, dim] on the CPU. With
+        `titles`, each title is put in front of its text (`format_passage`).
+        Each passage gets the adapter's passage prefix and is cut to
+        `max_tokens` (default: the adapter's `eval_max_tokens`).
+        """
         texts = list(texts)
         if titles is not None:
             if len(titles) != len(texts):
