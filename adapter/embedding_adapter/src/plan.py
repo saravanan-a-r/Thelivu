@@ -28,6 +28,8 @@ from .errors import DataError
 
 @dataclass
 class StepPlan:
+    """Every step of one stage: its source, the epoch of that source, and its records."""
+
     stage: int
     sources: list[str]
     source_of_step: np.ndarray  # int16 [steps], index into `sources`
@@ -36,10 +38,15 @@ class StepPlan:
 
     @property
     def steps(self) -> int:
+        """Number of steps in the stage."""
         return len(self.source_of_step)
 
     @property
     def digest(self) -> str:
+        """
+        Short hash of the whole plan. A checkpoint records it, and resuming
+        refuses a run whose plan has changed since.
+        """
         digest = hashlib.sha256()
         digest.update(f"{self.stage}|{'|'.join(self.sources)}".encode("utf-8"))
         for array in (self.source_of_step, self.epoch_of_step, self.records):
@@ -47,6 +54,7 @@ class StepPlan:
         return digest.hexdigest()[:16]
 
     def step(self, index: int) -> tuple[str, int, np.ndarray]:
+        """(source name, epoch, record indices as int64) of step `index`, counted from 0."""
         return (
             self.sources[int(self.source_of_step[index])],
             int(self.epoch_of_step[index]),
@@ -86,6 +94,10 @@ def _webfaq_records(source: SourceCache, stage: StageConfig, cache: TokenCache, 
 
 
 def build_plan(cache: TokenCache, stage: StageConfig, stage_number: int, seed: int) -> StepPlan:
+    """
+    The plan of one stage, by the rules in the module docstring. A source too
+    small to fill one step is left out; `DataError` if no source can fill one.
+    """
     names = cache.names
     groups: list[np.ndarray] = []
     group_source: list[int] = []
