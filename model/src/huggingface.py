@@ -395,7 +395,7 @@ def model_config_from_huggingface(document: Mapping[str, Any]) -> ModelConfig:
 
     Unknown keys are **ignored**, not rejected — the opposite of
     `ModelConfig.from_dict`, and deliberately so. A `config.json` in the wild
-    carries whatever the writing version of `transformers` felt like adding
+    carries whatever extra keys the writing version of `transformers` added
     (`transformers_version`, `dtype`, `task_specific_params`, …), and refusing
     to read a checkpoint because of a bookkeeping key would make this useless
     for the one job it has. The fields that determine the network are all

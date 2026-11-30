@@ -241,7 +241,7 @@ def test_cross_attention_cache_skips_recomputation(tiny_config):
 
     first, key, value = attention(queries, key_value_states=memory, use_cache=True)
 
-    # Passing garbage as the memory must be irrelevant once cached.
+    # Once the memory is cached, the memory passed in must make no difference.
     cached, _, _ = attention(
         queries,
         key_value_states=torch.randn(2, 7, tiny_config.d_model) * 100,

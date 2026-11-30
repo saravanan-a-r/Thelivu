@@ -77,7 +77,7 @@ def test_the_shared_embedding_accumulates_from_all_three_uses(tiny_config):
 def test_encoder_padding_cannot_influence_the_output(tiny_model, tiny_config):
     """
     Change the tokens at padded positions arbitrarily; nothing may move.
-    A leak here means the model learns from whatever junk fills the padding.
+    A leak here means the model learns from whatever values fill the padding.
     """
     batch = make_batch(tiny_config)
     mask = batch["encoder_attention_mask"]
