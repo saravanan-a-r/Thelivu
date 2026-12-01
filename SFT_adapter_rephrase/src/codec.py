@@ -36,9 +36,11 @@ class Frame:
     decoder_start_id: int
 
     def source(self, text_ids: Sequence[int]) -> list[int]:
+        """The encoder input: `<style> <text_to_rewrite> text </text_to_rewrite> </s>`."""
         return [self.style_id, self.open_id, *text_ids, self.close_id, self.eos_id]
 
     def target(self, text_ids: Sequence[int]) -> list[int]:
+        """The decoder target: the text followed by EOS."""
         return [*text_ids, self.eos_id]
 
     # Tokens the frame adds to each side.
@@ -83,6 +85,7 @@ class TextCodec:
 
     @classmethod
     def from_tokenizer_dir(cls, tokenizer_dir: str | Path, style_token: str) -> "TextCodec":
+        """The codec of a trained tokenizer: `spm.model` and `token_map.json` in `tokenizer_dir`."""
         tokenizer_dir = Path(tokenizer_dir)
         processor = tokenizer_interop.load_processor(tokenizer_dir / "spm.model")
         token_map = json.loads((tokenizer_dir / "token_map.json").read_text(encoding="utf-8"))
@@ -96,6 +99,7 @@ class TextCodec:
         return cls(encode, decode, token_map, style_token, piece=processor.id_to_piece)
 
     def encode(self, text: str) -> list[int]:
+        """Token IDs of `text`, without the frame or EOS."""
         return self._encode(text)
 
     def decode(self, ids: Sequence[int]) -> str:
@@ -115,4 +119,5 @@ class TextCodec:
         return self._piece
 
     def contains_control(self, ids: Sequence[int]) -> bool:
+        """Whether any ID is a control token, which would break the frame if it came from the text."""
         return any(token_id in self.control_ids for token_id in ids)
