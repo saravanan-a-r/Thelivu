@@ -1,11 +1,13 @@
 # ---------------------------------------------------------------------------
-# Markdown. Only the root README is committed -- everything else (design
-# docs, module READMEs, research notes) stays local, untracked.
+# Markdown. Only the root README and the module READMEs listed below are
+# committed -- everything else (design docs, progress notes, research notes)
+# stays local, untracked.
 # ---------------------------------------------------------------------------
 *.md
 *.MD
 !/README.md
 !/COMMERCIAL_LICENSE.md
+!/adapter/embedding_adapter/README.md
 
 # ---------------------------------------------------------------------------
 # Corpora and generated data. These are rebuildable from the downloaders in
