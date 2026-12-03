@@ -109,3 +109,18 @@ windows (256 tokens of overlap, split at the middle of the overlap), so every to
 of context on each side. Each chunk vector is the mean of its own token vectors, so it carries the context of
 the whole document. The built-in splitter keeps sentences whole, prefers paragraph breaks and cuts a sentence
 only when it alone is longer than a chunk. The chunks, joined, are exactly the document.
+
+## How it works
+
+| | |
+|---|---|
+| **Base model** | Thelivu, 24-layer encoder, d_model 1,024 (weights frozen and unchanged) |
+| **Method** | LoRA with rank-stabilized scaling (rsLoRA), rank 32, alpha 8, dropout 0.05 |
+| **Where** | Encoder only: `q`, `k`, `v`, `o`, `gate`, `up` and `down` projections in all 24 layers |
+| **Input** | `query: <text>` for questions, `passage: <title>. <text>` for documents, end token appended |
+| **Pooling** | Mean over the final-layer token vectors, then L2 normalisation |
+| **Loss** | InfoNCE, temperature 0.02, averaged over the four Matryoshka sizes; duplicates of a query's positives are masked out of the negatives |
+| **Batches** | One data source per step, so the model cannot tell passages apart by source style; GradCache, so the batch size does not depend on GPU memory |
+
+The model is *asymmetric*: questions and passages are encoded with different prefixes. `encode_queries`
+and `encode_passages` add them for you.
