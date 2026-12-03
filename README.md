@@ -18,6 +18,15 @@ architecture, the training data and recipe, and the full comparison with 13 open
 > not its purpose. More adapters, for different use cases, are in progress,
 > and each one is added to the same base.
 
+## Modules
+
+| Module | What it is |
+|---|---|
+| [Embedding adapter](adapter/embedding_adapter/) | Semantic search and RAG retrieval: 1,024-dimension vectors, Matryoshka sizes, late chunking |
+| [Model](model/) | The encoder–decoder itself, with Hugging Face export |
+| [Tokenizer](tokenizer/training/) | The frozen SentencePiece tokenizer for English, code and the command line |
+| [Pretraining](UL2/) | The UL2 mixture-of-denoisers objective, with the [training loop](training/) and [data pipeline](pretrain_corpus/) |
+
 ---
 
 ## One base, many adapters
