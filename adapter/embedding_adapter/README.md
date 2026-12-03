@@ -225,3 +225,60 @@ Tested on LongEmbed (2WikiMultihopQA, QMSum, SummScreenFD, NarrativeQA, needle, 
   keeps 0.76 to 0.92 accuracy from 256 to 32,768 tokens. On the real long-document tasks late chunking
   scored lower than plain chunks for every model, so use it for fact lookup in long manuals or contracts
   rather than as a general default.
+
+## Limitations
+
+- **Where other models lead.** On the ten-task average the adapter is within about 10% of bge-base and 6%
+  of e5-base. The largest gaps are argument retrieval, biomedical question retrieval and sentence
+  similarity; check these first on your own data.
+- **Public benchmarks only.** Test with a few hundred of your own queries before choosing a retriever.
+  Speed, memory and end-to-end RAG answer quality have not been measured yet.
+- **Asymmetric by design.** Use `encode_queries` for questions and `encode_passages` for documents.
+- **English only.** Other languages were not trained or tested.
+- **Needs the base model.** The adapter loads only onto the Thelivu base it was trained on.
+
+## Project layout
+
+```
+embed.py               the one entry point: prepare, info, benchmark, estimate, train, mine, evaluate, encode
+embedding_config.yml   every setting; an unknown key is an error
+src/embedder.py        TextEmbedder: vectors, late chunking, Matryoshka sizes
+src/chunking.py        sentence and paragraph aware chunk splitting
+src/lora.py            LoRA on the encoder projections
+src/loss.py            masked InfoNCE over the Matryoshka sizes
+src/gradcache.py       GradCache: large batches in bounded memory
+src/plan.py            the deterministic step plan
+src/cache.py           the token cache built by `prepare`
+src/mining.py          hard-negative mining for stage 2
+src/trainer.py         training loop with resumable checkpoints
+src/evaluation.py      dev and benchmark evaluation
+src/adapter_io.py      saving and loading adapters with the base fingerprint
+test/                  unit and integration tests on a tiny model
+```
+
+## Tests
+
+```bash
+cd adapter/embedding_adapter
+python -m pytest            # 93 tests, CPU only, about 20 seconds
+```
+
+The suite runs a tiny model, so it needs no base checkpoint and no GPU. It covers the step plan, the token
+cache, the loss and GradCache against plain backpropagation, LoRA save and load, late chunking, resumed
+training and the evaluation metrics.
+
+The detailed run history (every experiment, including the ones that did not help) is kept in a local
+`progress.md` beside this file, which is not published.
+
+## License
+
+This module is covered by the [Thelivu License](../../LICENSE) at the repository root, like the rest of
+the repository. Commercial use is available under a separate written agreement; see [Contact](#contact).
+
+## Contact
+
+For collaboration or anything else:
+
+- **Email:** sararavi.ar@gmail.com
+- **GitHub:** [@saravanan-a-r](https://github.com/saravanan-a-r)
+- **LinkedIn:** [saravanan-a-r](https://www.linkedin.com/in/saravanan-a-r/)
