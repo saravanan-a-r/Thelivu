@@ -162,3 +162,35 @@ benchmark tasks was removed.
 An improvement round then continued stage 1 on new science and encyclopedic data and merged three trained
 adapters (0.5 continued-training, 0.375 stage 1, 0.125 stage 2) exactly, before compressing the result back
 to rank 32 by SVD. The merge added +0.0072 nDCG@10 (95% interval +0.0046 to +0.0099) over stage 1.
+
+## Evaluation
+
+Ten public English retrieval tasks (BEIR-style) and one similarity task, scored with the same data and
+script for every model. Each model used its own documented prefixes and pooling. The metric is nDCG@10
+(Spearman correlation for STS-B). Five tasks use the full corpus (scifact, nfcorpus, arguana, fiqa,
+scidocs); the other five (trec-covid, quora, nq, hotpotqa, msmarco) use a corpus sampled to 100,000
+documents that keeps every relevant document. Sampled corpora make those tasks easier, so the numbers are
+comparable with each other but not with the public MTEB leaderboard.
+
+| Model | Params | scifact | nfcorpus | arguana | fiqa | scidocs | trec-covid | quora | nq | hotpotqa | msmarco | **Avg** | STS-B |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| bge-base-en-v1.5 | 109M | 0.742 | 0.372 | 0.628 | 0.406 | 0.219 | 0.792 | 0.956 | 0.890 | 0.885 | 0.889 | **0.678** | 0.864 |
+| e5-base-v2 | 109M | 0.728 | 0.352 | 0.525 | 0.398 | 0.188 | 0.704 | 0.942 | 0.908 | 0.879 | 0.891 | **0.651** | 0.865 |
+| **Thelivu Embedding** | 373M | 0.661 | 0.334 | 0.467 | 0.387 | 0.178 | 0.646 | 0.946 | 0.818 | 0.863 | 0.798 | **0.610** | 0.797 |
+| all-MiniLM-L6-v2 | 23M | 0.652 | 0.310 | 0.479 | 0.361 | 0.217 | 0.516 | 0.951 | 0.844 | 0.700 | 0.864 | **0.589** | 0.820 |
+| sentence-t5-large | 335M | 0.518 | 0.315 | 0.373 | 0.432 | 0.156 | 0.484 | 0.940 | 0.829 | 0.618 | 0.758 | **0.542** | 0.854 |
+| Thelivu base, no adapter | 373M | 0.057 | 0.027 | n/a | 0.002 | 0.010 | 0.017 | 0.240 | 0.001 | 0.028 | 0.012 | **~0.04** | 0.081 |
+
+Other metrics (average over the ten tasks): MRR@10 0.656, Recall@10 0.607, Recall@100 0.735.
+
+The adapter is strongest on question-style retrieval: quora, hotpotqa and fiqa are within 0.01 to 0.02 of
+bge-base, and quora is ahead of e5-base. Web passage ranking (nq, msmarco) and argument and biomedical
+retrieval (arguana, trec-covid) are where the compact bge-base and e5-base lead today.
+
+**Full corpora.** Scored again on the full corpora of all ten tasks (up to 8.8 million documents for
+msmarco), the average is 0.4771 at 1,024 dimensions. The five tasks that were already full are unchanged;
+the larger corpora are harder for every retriever, so this number is not comparable with the sampled
+table above.
+
+**Stability.** The stage-1 recipe was trained with three seeds: 0.6036 ± 0.0024 average nDCG@10 at 1,024
+dimensions.
