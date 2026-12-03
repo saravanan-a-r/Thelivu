@@ -71,3 +71,41 @@ The same is available from the command line:
 python embed.py encode --adapter ADAPTER_DIR --query "how do I reset my password?"
 python embed.py encode --adapter ADAPTER_DIR --chunk-file FILE --window-tokens 1024 --overlap-tokens 128 --dim 256
 ```
+
+## Options
+
+Every option has a default, so the calls above need none of them.
+
+| Option | Where | What it does |
+|---|---|---|
+| `dim=` | `encode_queries`, `encode_passages`, `late_chunk` | `1024` (default), `512`, `256` or `128`. Each size is unit length on its own. Other sizes are refused, because only these four were trained. |
+| `titles=` | `encode_passages` | A title per passage, put in front of its text. |
+| `max_tokens=` | `encode_queries`, `encode_passages` | Length limit of each text (defaults: 64 for queries, 512 for passages). |
+| `chunk_tokens=` | `late_chunk` | Target size of a chunk made by the built-in splitter (default 256 tokens). |
+| `spans=` | `late_chunk` | Your own chunk boundaries as character offsets. |
+| `window_tokens=` | `late_chunk`, `token_vectors` | Tokens the encoder reads at once, from 32 up to the model's 2,048 (default 2,048). |
+| `overlap_tokens=` | `late_chunk`, `token_vectors` | Tokens shared by neighbouring windows of a long document, from 0 up to half the window (default 256). |
+| `load_decoder=` | `from_pretrained` | `True` loads the whole base model as well, for callers that also generate text; the vectors are identical. |
+
+```python
+embedder.late_chunking_defaults            # {'window_tokens': 2048, 'overlap_tokens': 256, 'chunk_tokens': 256}
+embedder.supported_dims                    # [1024, 512, 256, 128]
+embedder.truncate(stored_vectors, 256)     # cut vectors you already hold, unit length again
+embedder.matryoshka(stored_vectors)        # {1024: ..., 512: ..., 256: ..., 128: ...}
+
+tokens = embedder.token_vectors(document)  # the final-layer vector of every token
+tokens.pool(a, b)                          # mean vector of the tokens in document[a:b]
+
+with embedder.base_behaviour():            # the plain base encoder inside the block
+    ...
+```
+
+The window and the overlap shape the vectors of a long document, so build one index with one setting.
+
+### How late chunking works
+
+The document is encoded whole, up to 2,048 tokens in one pass. A longer document is encoded in overlapping
+windows (256 tokens of overlap, split at the middle of the overlap), so every token sees at least 128 tokens
+of context on each side. Each chunk vector is the mean of its own token vectors, so it carries the context of
+the whole document. The built-in splitter keeps sentences whole, prefers paragraph breaks and cuts a sentence
+only when it alone is longer than a chunk. The chunks, joined, are exactly the document.
