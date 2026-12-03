@@ -33,3 +33,41 @@ other Thelivu adapter.
 - **Smaller vectors at almost no cost.** 512 dimensions keep 99.5% of the full score and halve the index.
 - **Reproducible training.** A stopped run resumes to the same tensors as an uninterrupted one, and the
   recipe is stable across seeds (standard deviation 0.0024 nDCG@10 over three seeds).
+
+## Quick start
+
+The module reads the base model code from `model/src` and nothing else from this repository. It needs a
+Thelivu base model folder (`config.json`, `model.safetensors`, `tokenizer.json`) and a trained adapter
+folder (`adapter.safetensors`, `adapter_config.json`). Model weights are not stored in git.
+
+```bash
+pip install torch numpy safetensors tokenizers pyyaml
+cd adapter/embedding_adapter
+```
+
+```python
+from src.embedder import TextEmbedder
+
+embedder = TextEmbedder.from_pretrained(base_folder, adapter_folder, device="cpu")   # or "gpu"
+
+passages = [
+    "Open Settings, choose Security, then select Reset password and follow the emailed link.",
+    "Aurorae are produced when charged particles from the solar wind hit gases in the upper atmosphere.",
+    "The invoice is due thirty days after the delivery date.",
+]
+queries = embedder.encode_queries(["how do I reset my password?"])    # [1, 1024], unit length
+scores = queries @ embedder.encode_passages(passages).T               # cosine similarity
+
+short = embedder.encode_passages(passages, dim=256)                   # smaller vectors, smaller index
+chunks = embedder.late_chunk(long_document, title="Refund policy")    # one vector per ~256-token chunk
+```
+
+The adapter records a fingerprint of the base weights and refuses to load onto any other base.
+`adapter=None` gives the plain base encoder, which is useful as a zero-training baseline.
+
+The same is available from the command line:
+
+```bash
+python embed.py encode --adapter ADAPTER_DIR --query "how do I reset my password?"
+python embed.py encode --adapter ADAPTER_DIR --chunk-file FILE --window-tokens 1024 --overlap-tokens 128 --dim 256
+```
