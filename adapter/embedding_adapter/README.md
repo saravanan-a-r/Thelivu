@@ -194,3 +194,34 @@ table above.
 
 **Stability.** The stage-1 recipe was trained with three seeds: 0.6036 ± 0.0024 average nDCG@10 at 1,024
 dimensions.
+
+### Smaller vectors
+
+| Dimensions | Avg nDCG@10 | Share of 1,024 | Float32 storage per 1M vectors |
+|---|---|---|---|
+| 1,024 | 0.6098 | 100.0% | 4.1 GB |
+| 512 | 0.6068 | 99.5% | 2.0 GB |
+| 256 | 0.5953 | 97.6% | 1.0 GB |
+| 128 | 0.5615 | 92.1% | 0.5 GB |
+
+The Matryoshka loss is what makes the cut work: a control trained without it keeps only 0.4622 at 128
+dimensions, against 0.5504 with it.
+
+### Long documents
+
+Tested on LongEmbed (2WikiMultihopQA, QMSum, SummScreenFD, NarrativeQA, needle, passkey) and MLDR-en (a
+10,000-document sample). Average nDCG@10 over the five real tasks:
+
+| Setting | Thelivu Embedding | bge-base | e5-base | all-MiniLM-L6 | bge-m3 (8k) |
+|---|---|---|---|---|---|
+| One vector per document (cut to the model's window) | **0.494** | 0.421 | 0.462 | 0.355 | 0.644 |
+| Same 256-token chunks, best chunk wins | 0.790 | 0.789 | 0.831 | 0.758 | 0.843 |
+
+- With one vector per document, the 2,048-token window beats every model tested with a 512-token window or
+  shorter; the 8k-token models score higher.
+- With ordinary chunked search, the context length makes no difference and the adapter is at bge-base
+  level.
+- Late chunking shines at finding one specific fact inside a long document: on the needle task the adapter
+  keeps 0.76 to 0.92 accuracy from 256 to 32,768 tokens. On the real long-document tasks late chunking
+  scored lower than plain chunks for every model, so use it for fact lookup in long manuals or contracts
+  rather than as a general default.
