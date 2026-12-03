@@ -124,3 +124,41 @@ only when it alone is longer than a chunk. The chunks, joined, are exactly the d
 
 The model is *asymmetric*: questions and passages are encoded with different prefixes. `encode_queries`
 and `encode_passages` add them for you.
+
+## Training
+
+Training runs in two stages from one entry point, `embed.py`. Every setting lives in
+`embedding_config.yml`; any key can be overridden with `--set section.key=value`, and an unknown key is an
+error.
+
+```bash
+python embed.py prepare                                   # tokenise the training data once (CPU, all cores)
+python embed.py info                                      # sources and steps of each stage
+python embed.py estimate --device gpu                     # measured duration of the full run
+
+python embed.py train --stage 1 --run main --device gpu   # in-batch negatives, 1,024 pairs per step
+python embed.py mine          --run main --device gpu     # hard negatives with the stage-1 adapter
+python embed.py train --stage 2 --run main --device gpu   # 256 queries with 4 hard negatives each
+python embed.py evaluate --adapter runs/main/stage_1/best --device gpu --dims 512,256,128
+```
+
+- **Deterministic step plan.** Which records go into each step is decided before training, from the seed,
+  the settings and the data only. Dev records never appear in training.
+- **Resumable.** `--resume` continues a stopped run with the same tensors an uninterrupted run would have;
+  Ctrl-C and `--max-steps` write a checkpoint first. A checkpoint records digests of the step plan, the
+  settings and the token cache, and resuming refuses a run whose data or settings changed.
+- **Continued training.** `--init DIR` starts from an existing adapter with a new optimizer; each stage can
+  cap the records of a source and set its own number of epochs.
+- **CPU support.** Every command also runs with `--device cpu`, which suits smoke runs, small experiments
+  and encoding.
+- **Safe on a shared GPU.** The GPU commands refuse to start while another process holds GPU memory.
+
+**Data.** Public English text-pair datasets: question and answer pairs, FAQ pairs, claim and evidence pairs,
+and title and abstract pairs from science and encyclopedic text. Only data whose licence allows commercial
+use was kept, the data was cleaned before training, and every query that matches a test query of the
+benchmark tasks was removed.
+
+**The released recipe.** The first full run trained stage 1 for 11,219 steps and stage 2 for 7,898 steps.
+An improvement round then continued stage 1 on new science and encyclopedic data and merged three trained
+adapters (0.5 continued-training, 0.375 stage 1, 0.125 stage 2) exactly, before compressing the result back
+to rank 32 by SVD. The merge added +0.0072 nDCG@10 (95% interval +0.0046 to +0.0099) over stage 1.
