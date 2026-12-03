@@ -456,6 +456,8 @@ training/            the training loop, optimizer, schedules, checkpointing
 monitoring/          the TensorBoard dashboard, per-checkpoint probes, GPU and
                      optimizer statistics
 ownership/           checkpoint hash chain, fingerprint and embedding signature
+adapter/             adapters trained on the frozen base; embedding_adapter/
+                     turns the encoder into a text embedding model
 chrome_extension/    the EchoMeBetter browser extension: downloads the base and
                      the text-rewriting adapters, and runs them on-device
                      with ONNX Runtime Web
