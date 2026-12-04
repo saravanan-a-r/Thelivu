@@ -3,785 +3,413 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Thelivu-750M-Embedding: search by meaning, not by keywords</title>
-<meta name="description" content="A 61 MB LoRA adapter that turns the Thelivu-750M encoder into a text embedding model for semantic search and RAG: 1,024-dimension vectors, Matryoshka sizes and built-in late chunking for documents up to 2,048 tokens in one pass.">
-<link rel="canonical" href="https://saravanan-a-r.github.io/Thelivu/embedding.html">
+<title>Thelivu-750M-Embedding: A LoRA Embedding Adapter for an Encoder–Decoder Base Model</title>
+<meta name="description" content="Technical report: Thelivu-750M-Embedding, a 61 MB LoRA adapter that turns the encoder of the Thelivu-750M base model into a text embedding model for semantic search and RAG, with retrieval benchmarks, Matryoshka vector sizes, long-document results and the training recipe.">
+<meta property="og:title" content="Thelivu-750M-Embedding: A LoRA Embedding Adapter for an Encoder–Decoder Base Model">
+<meta property="og:description" content="Technical report: a 61 MB LoRA adapter that turns the Thelivu-750M encoder into a text embedding model, with retrieval, vector-size and long-document results.">
+<meta property="og:type" content="article">
 <meta name="color-scheme" content="light dark">
-<meta name="theme-color" content="#F7F6FB" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#0E0B1A" media="(prefers-color-scheme: dark)">
-<meta property="og:type" content="website">
-<meta property="og:title" content="Thelivu-750M-Embedding: search by meaning">
-<meta property="og:description" content="Semantic search and RAG retrieval from one 61 MB LoRA adapter on the Thelivu-750M base model.">
-<meta property="og:url" content="https://saravanan-a-r.github.io/Thelivu/embedding.html">
+<link rel="canonical" href="https://saravanan-a-r.github.io/Thelivu/embedding.html">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="preload" href="assets/fonts/Inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/fonts.css">
 <style>
-/* ==========================================================================
-   Thelivu-750M-Embedding page.
-   One file, no scripts: the tabs are radio buttons and CSS, and the charts
-   are plain HTML bars sized from the measured numbers. Colours and type are
-   the same tokens as echomebetter.html, so the two pages read as one site;
-   light and dark follow the system. Every number on this page comes from the
-   adapter's benchmark runs and matches its model card.
-   ========================================================================== */
-
-@font-face {
-  font-family: "Inter";
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url("assets/fonts/Inter-latin-wght-normal.woff2") format("woff2");
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+/* Layout: a research technical report. Sticky contents rail on wide screens, one reading column, figures at full column width. */
+:root{
+  --paper:#fbfbfa; --panel:#ffffff; --ink:#14161a; --ink-2:#3b4048; --muted:#6b717c; --rule:#e3e4e7; --rule-2:#eeeff1;
+  --accent:#1f4fd8; --accent-soft:rgba(31,79,216,.08); --accent-2:#c2410c; --accent-3:#0f766e; --accent-4:#7c3aed;
+  --band:#fff6ed; --good:#0f766e;
+  --serif:"Newsreader",Georgia,"Times New Roman",serif;
+  --sans:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
 }
-@font-face {
-  font-family: "IBM Plex Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("assets/fonts/IBMPlexMono-400.woff2") format("woff2");
-}
-
-:root {
-  --canvas: #F7F6FB;
-  --surface: #FFFFFF;
-  --muted: #EEECF5;
-  --line: #E6E2F1;
-  --fg: #17122B;
-  --fg-body: #342B57;
-  --fg-muted: #6A6290;
-  --accent: #6236F5;
-  --accent-hover: #5128D6;
-  --accent-fg: #5128D6;
-  --accent-subtle: #F4F1FF;
-  --ok: #14B8A6;
-  --ok-fg: #0B5F57;
-  --bar-other: #CFC8E6;
-  --focus: #7650FF;
-  --glow: rgba(118, 80, 255, 0.20);
-  --glow-2: rgba(45, 212, 191, 0.16);
-  --shadow: 0 1px 2px rgba(23, 18, 43, 0.05), 0 12px 32px -14px rgba(23, 18, 43, 0.18);
-  --shadow-lg: 0 2px 4px rgba(23, 18, 43, 0.04), 0 40px 80px -30px rgba(40, 20, 120, 0.35);
-  --card-dark: #17122B;
-  --brand-gradient: linear-gradient(135deg, #7650FF 0%, #5B6CFF 45%, #2DD4BF 100%);
-  --font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  --radius: 18px;
-  --max: 1120px;
-  --gutter: max(16px, env(safe-area-inset-left));
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #0E0B1A;
-    --surface: #17122B;
-    --muted: #231C3D;
-    --line: #2A2247;
-    --fg: #FFFFFF;
-    --fg-body: #D9D5E8;
-    --fg-muted: #B6AFCF;
-    --accent: #7650FF;
-    --accent-hover: #8B6BFF;
-    --accent-fg: #B8A5FF;
-    --accent-subtle: #1F1150;
-    --ok-fg: #5EEAD4;
-    --bar-other: #3A3160;
-    --glow: rgba(118, 80, 255, 0.28);
-    --glow-2: rgba(45, 212, 191, 0.12);
-    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 32px -14px rgba(0, 0, 0, 0.6);
-    --shadow-lg: 0 40px 80px -30px rgba(0, 0, 0, 0.8);
-    --card-dark: #0A0814;
-  }
-}
-
-*, *::before, *::after { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; scroll-behavior: smooth; }
-@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation: none !important; transition: none !important; } }
-body {
-  margin: 0;
-  background: var(--canvas);
-  color: var(--fg-body);
-  font: 400 16px/1.6 var(--font);
-  -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
-}
-body::before {
-  content: "";
-  position: absolute; inset: 0 0 auto 0; height: 900px; z-index: -1; pointer-events: none;
-  background:
-    radial-gradient(600px 400px at 16% 8%, var(--glow), transparent 70%),
-    radial-gradient(520px 380px at 86% 20%, var(--glow-2), transparent 70%);
-}
-a { color: var(--accent-fg); text-underline-offset: 3px; }
-a:focus-visible, input:focus-visible + label, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 3px; border-radius: 8px; }
-h1, h2, h3 { color: var(--fg); margin: 0; letter-spacing: -0.02em; line-height: 1.12; }
-p { margin: 0; }
-code, pre { font-family: var(--mono); }
-.wrap { width: 100%; max-width: var(--max); margin: 0 auto; padding: 0 var(--gutter); }
-.grad { background: var(--brand-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.kicker { font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent-fg); }
-.card { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow), 0 0 0 1px var(--line); }
-.num { font-variant-numeric: tabular-nums; }
-
-/* ---- Buttons --------------------------------------------------------------- */
-.btn {
-  display: inline-flex; align-items: center; gap: 10px;
-  min-height: 48px; padding: 0 22px; border-radius: 12px;
-  font: 600 16px/1 var(--font); text-decoration: none; white-space: nowrap;
-  transition: transform .15s ease, background-color .15s ease, box-shadow .15s ease;
-}
-.btn-primary { background: var(--accent); color: #fff; box-shadow: 0 10px 24px -10px rgba(98, 54, 245, 0.7); }
-.btn-primary:hover { background: var(--accent-hover); transform: translateY(-1px); }
-.btn-ghost { color: var(--fg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.btn-ghost:hover { box-shadow: inset 0 0 0 1px var(--accent); }
-.btn svg { flex: none; }
-
-/* ---- Header ---------------------------------------------------------------- */
-.top { position: sticky; top: 0; z-index: 10; backdrop-filter: saturate(160%) blur(12px); -webkit-backdrop-filter: saturate(160%) blur(12px); background: color-mix(in srgb, var(--canvas) 78%, transparent); border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
-.top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; gap: 16px; }
-.brand { white-space: nowrap; display: inline-flex; align-items: center; gap: 10px; text-decoration: none; color: var(--fg); font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
-.brand .mark { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 9px; background: var(--brand-gradient); }
-.brand em { font-style: normal; color: var(--accent-fg); }
-.nav { display: flex; align-items: center; gap: 24px; font-size: 15px; font-weight: 500; }
-.nav a { color: var(--fg-body); text-decoration: none; }
-.nav a:hover { color: var(--accent-fg); }
-.nav .btn { min-height: 40px; padding: 0 16px; font-size: 14px; color: #fff; }
-@media (max-width: 860px) { .nav .hide-sm { display: none; } }
-@media (max-width: 480px) { .nav .hide-xs { display: none; } }
-
-/* ---- Hero ------------------------------------------------------------------ */
-.hero { padding: 72px 0 48px; }
-.hero .wrap { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 56px; align-items: center; }
-.hero h1 { font-size: clamp(40px, 6vw, 66px); font-weight: 800; letter-spacing: -0.035em; margin: 18px 0 20px; }
-.hero .lede { font-size: clamp(17px, 1.6vw, 20px); color: var(--fg-muted); max-width: 34em; }
-.cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; }
-.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 36px; }
-.stat { padding: 14px 16px; }
-.stat b { display: block; font-size: 24px; font-weight: 800; color: var(--fg); letter-spacing: -0.02em; }
-.stat span { font-size: 13px; color: var(--fg-muted); line-height: 1.35; display: block; margin-top: 2px; }
-@media (max-width: 900px) {
-  .hero { padding-top: 48px; }
-  .hero .wrap { grid-template-columns: 1fr; gap: 40px; }
-}
-@media (max-width: 560px) { .stats { grid-template-columns: repeat(2, 1fr); } }
-
-/* The search card in the hero: a real query and its real scores. */
-.search { padding: 22px; box-shadow: var(--shadow-lg), 0 0 0 1px var(--line); }
-.search .q { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 12px; background: var(--muted); color: var(--fg); font-weight: 500; }
-.search .q svg { color: var(--accent-fg); flex: none; }
-.hit { display: grid; grid-template-columns: 1fr 52px; gap: 6px 14px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--line); }
-.hit:last-of-type { border-bottom: 0; }
-.hit p { font-size: 14px; color: var(--fg-body); line-height: 1.45; }
-.hit .s { font: 600 15px/1 var(--mono); color: var(--fg); text-align: right; }
-.hit .b { grid-column: 1 / -1; height: 6px; border-radius: 99px; background: var(--muted); overflow: hidden; }
-.hit .b i { display: block; height: 100%; border-radius: 99px; background: var(--bar-other); }
-.hit.top .b i { background: var(--brand-gradient); }
-.hit.top .s { color: var(--accent-fg); }
-.search .cap { margin-top: 12px; font-size: 12px; color: var(--fg-muted); }
-
-/* ---- Sections -------------------------------------------------------------- */
-section { padding: 88px 0; }
-.head { max-width: 700px; margin: 0 auto 48px; text-align: center; }
-.head h2 { font-size: clamp(30px, 4vw, 44px); font-weight: 800; margin: 14px 0 16px; }
-.head p { font-size: 18px; color: var(--fg-muted); }
-.note { text-align: center; margin: 22px auto 0; font-size: 14px; color: var(--fg-muted); max-width: 760px; }
-.tint { background: linear-gradient(180deg, transparent, var(--accent-subtle) 40%, transparent); }
-
-/* ---- Highlights ------------------------------------------------------------- */
-.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-.tile { padding: 28px; }
-.tile .ic { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--brand-gradient); color: #fff; }
-.tile h3 { font-size: 19px; margin: 18px 0 8px; }
-.tile p { color: var(--fg-muted); font-size: 15.5px; }
-.tile .big { font-size: 30px; font-weight: 800; color: var(--fg); letter-spacing: -0.02em; margin-top: 16px; }
-@media (max-width: 900px) { .grid3 { grid-template-columns: 1fr; } }
-
-/* ---- Tabs (radio buttons, no script) ---------------------------------------- */
-.tabs-in { position: absolute; opacity: 0; pointer-events: none; }
-.tabs { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 28px; }
-.tabs label {
-  display: inline-flex; align-items: center; cursor: pointer;
-  min-height: 44px; padding: 0 18px; border-radius: 999px;
-  font-weight: 600; font-size: 15px; color: var(--fg-body);
-  background: var(--surface); box-shadow: inset 0 0 0 1px var(--line);
-  transition: background-color .15s ease, color .15s ease, box-shadow .15s ease;
-}
-.tabs label:hover { box-shadow: inset 0 0 0 1px var(--accent); }
-.pane { display: none; }
-#d-1024:checked ~ .tabs [for="d-1024"], #d-512:checked ~ .tabs [for="d-512"], #d-256:checked ~ .tabs [for="d-256"], #d-128:checked ~ .tabs [for="d-128"],
-#u-py:checked ~ .tabs [for="u-py"], #u-cli:checked ~ .tabs [for="u-cli"], #u-late:checked ~ .tabs [for="u-late"] { background: var(--accent); color: #fff; box-shadow: none; }
-#d-1024:checked ~ .panes .p-1024, #d-512:checked ~ .panes .p-512, #d-256:checked ~ .panes .p-256, #d-128:checked ~ .panes .p-128,
-#u-py:checked ~ .panes .p-py, #u-cli:checked ~ .panes .p-cli, #u-late:checked ~ .panes .p-late { display: block; }
-
-/* ---- Matryoshka sizes ------------------------------------------------------- */
-.dims { max-width: 880px; margin: 0 auto; }
-.dimcard { display: grid; grid-template-columns: 1fr 1.2fr; gap: 0; overflow: hidden; }
-.dimcard .l { padding: 32px; }
-.dimcard .r { padding: 32px; background: var(--card-dark); color: #fff; display: grid; align-content: center; gap: 18px; }
-.dimcard .lab { font-size: 12px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-muted); }
-.dimcard .r .lab { color: #5EEAD4; }
-.dimcard .v { font-size: 44px; font-weight: 800; color: var(--fg); letter-spacing: -0.03em; margin: 6px 0 2px; }
-.dimcard .r .v { color: #fff; }
-.dimcard p { color: var(--fg-muted); font-size: 15px; }
-.dimcard .r p { color: #D9D5E8; }
-.vec { display: flex; gap: 2px; height: 34px; align-items: stretch; }
-.vec i { flex: 1; border-radius: 2px; background: rgba(255, 255, 255, 0.10); }
-.vec i.on { background: var(--brand-gradient); }
-@media (max-width: 760px) { .dimcard { grid-template-columns: 1fr; } }
-
-/* ---- Bar charts ------------------------------------------------------------- */
-.chart { padding: 32px; max-width: 880px; margin: 0 auto; }
-.chart h3 { font-size: 18px; margin-bottom: 6px; }
-.chart .sub { font-size: 14px; color: var(--fg-muted); margin-bottom: 22px; }
-.row { display: grid; grid-template-columns: 190px 1fr 56px; gap: 14px; align-items: center; padding: 7px 0; font-size: 15px; }
-.row .n { color: var(--fg-body); }
-.row .n small { display: block; color: var(--fg-muted); font-size: 12px; }
-.row .t { height: 12px; border-radius: 99px; background: var(--muted); overflow: hidden; }
-.row .t i { display: block; height: 100%; border-radius: 99px; background: var(--bar-other); }
-.row .v { font: 600 14px/1 var(--mono); text-align: right; color: var(--fg); }
-.row.us .n { color: var(--fg); font-weight: 700; }
-.row.us .t i { background: var(--brand-gradient); }
-.row.us .v { color: var(--accent-fg); }
-@media (max-width: 560px) { .row { grid-template-columns: 112px 1fr 48px; font-size: 14px; } }
-
-.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1040px; margin: 0 auto; }
-.pair .chart { max-width: none; margin: 0; }
-@media (max-width: 900px) { .pair { grid-template-columns: 1fr; } }
-
-/* Needle accuracy by document length: a column chart. */
-.cols { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; align-items: end; height: 220px; padding-top: 10px; }
-.col { display: flex; flex-direction: column; justify-content: flex-end; height: 100%; text-align: center; }
-.col .v { font: 600 13px/1 var(--mono); color: var(--fg); margin-bottom: 8px; }
-.col .bar { display: block; border-radius: 10px 10px 4px 4px; background: var(--brand-gradient); }
-.col-l { display: grid; grid-template-columns: repeat(7, 1fr); gap: 10px; margin-top: 10px; text-align: center; font: 500 12px/1.2 var(--mono); color: var(--fg-muted); }
-
-/* ---- Table ------------------------------------------------------------------- */
-details.more { max-width: 1040px; margin: 24px auto 0; padding: 0 24px; }
-details.more summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; padding: 18px 0; font-weight: 600; color: var(--fg); }
-details.more summary::-webkit-details-marker { display: none; }
-details.more summary::after { content: "+"; font-size: 24px; font-weight: 400; color: var(--accent-fg); transition: transform .2s ease; }
-details.more[open] summary::after { transform: rotate(45deg); }
-.scroll { overflow-x: auto; padding-bottom: 20px; }
-table { border-collapse: collapse; width: 100%; font-size: 14px; }
-th, td { padding: 10px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
-th:first-child, td:first-child { text-align: left; }
-th { font-size: 12px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: var(--fg-muted); }
-td { font-variant-numeric: tabular-nums; }
-tr.us td { color: var(--fg); font-weight: 700; background: var(--accent-subtle); }
-
-/* ---- How it works -------------------------------------------------------------- */
-.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; }
-.step { padding: 28px; }
-.step .n { display: inline-grid; place-items: center; width: 32px; height: 32px; border-radius: 10px; background: var(--brand-gradient); color: #fff; font-weight: 700; font-size: 15px; }
-.step h3 { font-size: 20px; margin: 18px 0 8px; }
-.step p { color: var(--fg-muted); font-size: 15.5px; }
-.step code { font-size: 13px; padding: 2px 6px; border-radius: 6px; background: var(--muted); color: var(--fg); }
-@media (max-width: 900px) { .steps { grid-template-columns: 1fr; } }
-
-.spec { max-width: 880px; margin: 40px auto 0; padding: 8px 28px; }
-.spec dl { margin: 0; display: grid; grid-template-columns: 220px 1fr; }
-.spec dt, .spec dd { margin: 0; padding: 14px 0; border-bottom: 1px solid var(--line); }
-.spec dt { font-weight: 600; color: var(--fg); }
-.spec dd { color: var(--fg-body); }
-.spec dt:last-of-type, .spec dd:last-of-type { border-bottom: 0; }
-@media (max-width: 640px) { .spec dl { grid-template-columns: 1fr; } .spec dt { border-bottom: 0; padding-bottom: 0; } }
-
-/* ---- Code ---------------------------------------------------------------------- */
-.code { max-width: 880px; margin: 0 auto; overflow: hidden; background: var(--card-dark); box-shadow: var(--shadow-lg); border-radius: var(--radius); }
-.code .bar { display: flex; gap: 7px; padding: 14px 18px; border-bottom: 1px solid rgba(255, 255, 255, 0.08); }
-.code .bar i { width: 11px; height: 11px; border-radius: 50%; background: rgba(255, 255, 255, 0.18); }
-.code pre { margin: 0; padding: 22px 24px; overflow-x: auto; font-size: 13.5px; line-height: 1.7; color: #E6E1F7; }
-.code .c { color: #8F86B5; }
-.code .k { color: #B8A5FF; }
-.code .s { color: #5EEAD4; }
-
-/* ---- Training facts and limits -------------------------------------------------- */
-.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 20px; }
-.fact { padding: 24px; }
-.fact b { display: block; font-size: 26px; font-weight: 800; color: var(--fg); letter-spacing: -0.02em; }
-.fact span { display: block; margin-top: 6px; font-size: 14.5px; color: var(--fg-muted); }
-@media (max-width: 900px) { .facts { grid-template-columns: repeat(2, 1fr); } }
-.limits { max-width: 880px; margin: 0 auto; padding: 30px; }
-.limits ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 14px; }
-.limits li { display: flex; gap: 12px; align-items: flex-start; color: var(--fg); }
-.limits li svg { flex: none; margin-top: 3px; color: var(--accent-fg); }
-.limits li span { color: var(--fg-muted); }
-
-/* ---- FAQ ------------------------------------------------------------------------ */
-.faq { max-width: 780px; margin: 0 auto; display: grid; gap: 12px; }
-.faq details { padding: 0 24px; }
-.faq summary { list-style: none; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 0; font-weight: 600; font-size: 17px; color: var(--fg); }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary::after { content: "+"; font-size: 24px; font-weight: 400; color: var(--accent-fg); transition: transform .2s ease; }
-.faq details[open] summary::after { transform: rotate(45deg); }
-.faq details p { padding: 0 0 22px; color: var(--fg-muted); }
-
-/* ---- Final call to action --------------------------------------------------------- */
-.final { padding: 40px 0 96px; }
-.final .box { position: relative; overflow: hidden; border-radius: 28px; padding: 64px 32px; text-align: center; color: #fff; background: radial-gradient(500px 300px at 20% 0%, rgba(118, 80, 255, 0.55), transparent 70%), radial-gradient(500px 300px at 90% 100%, rgba(45, 212, 191, 0.35), transparent 70%), #17122B; }
-.final h2 { color: #fff; font-size: clamp(30px, 4.4vw, 48px); font-weight: 800; }
-.final p { color: #D9D5E8; font-size: 18px; margin: 16px auto 32px; max-width: 34em; }
-.final .cta { justify-content: center; margin-top: 0; }
-.final .btn-primary { background: #fff; color: #17122B; box-shadow: none; }
-.final .btn-primary:hover { background: #F4F1FF; }
-.final .btn-ghost { background: transparent; color: #fff; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35); }
-
-/* ---- Footer ----------------------------------------------------------------------- */
-footer { border-top: 1px solid var(--line); padding: 32px 0 48px; font-size: 14px; color: var(--fg-muted); }
-footer .wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px 32px; align-items: center; }
-footer nav { display: flex; flex-wrap: wrap; gap: 8px 24px; }
-footer a { color: var(--fg-body); text-decoration: none; }
-footer a:hover { color: var(--accent-fg); }
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0e1013; --panel:#15181d; --ink:#e9ebee; --ink-2:#c3c7ce; --muted:#8d939d; --rule:#262a31; --rule-2:#1d2026;
+  --accent:#7f9cff; --accent-soft:rgba(127,156,255,.12); --accent-2:#fb923c; --accent-3:#2dd4bf; --accent-4:#a78bfa;
+  --band:#2a1d12; --good:#2dd4bf; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0e1013; --panel:#15181d; --ink:#e9ebee; --ink-2:#c3c7ce; --muted:#8d939d; --rule:#262a31; --rule-2:#1d2026;
+  --accent:#7f9cff; --accent-soft:rgba(127,156,255,.12); --accent-2:#fb923c; --accent-3:#2dd4bf; --accent-4:#a78bfa;
+  --band:#2a1d12; --good:#2dd4bf; color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+body{background:var(--paper);color:var(--ink);font:16px/1.65 var(--sans);margin:0}
+.shell{max-width:1180px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:48px 96px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:56px}
+@media (max-width:900px){.shell{grid-template-columns:minmax(0,1fr);gap:0}.toc{display:none}}
+.toc{position:sticky;top:calc(24px + env(safe-area-inset-top,0px));align-self:start;font-size:.82rem;border-left:1px solid var(--rule);padding-left:14px}
+.toc b{display:block;font:600 .7rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:10px}
+.toc a{display:block;color:var(--ink-2);text-decoration:none;padding:3px 0}
+.toc a:hover,.toc a:focus-visible{color:var(--accent)}
+main{min-width:0;max-width:820px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.kicker{font:600 .72rem var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--accent)}
+h1{font:600 clamp(2.2rem,5.4vw,3.4rem)/1.05 var(--serif);letter-spacing:-.015em;margin:14px 0 0;text-wrap:balance}
+h2{font:600 clamp(1.5rem,3vw,1.95rem)/1.15 var(--serif);margin:80px 0 0;text-wrap:balance;scroll-margin-top:24px}
+h2 .n{font:500 .8rem var(--mono);color:var(--muted);display:block;margin-bottom:8px;letter-spacing:.06em}
+h3{font:600 1.05rem/1.3 var(--sans);margin:36px 0 0}
+p{margin:14px 0}
+.byline{display:flex;flex-wrap:wrap;gap:8px 20px;margin-top:18px;font-size:.88rem;color:var(--muted)}
+.byline span b{color:var(--ink-2);font-weight:600}
+.pill{display:inline-flex;align-items:center;gap:6px;font:600 .72rem var(--mono);padding:3px 8px;border:1px solid var(--rule);border-radius:999px;color:var(--ink-2);background:var(--panel)}
+.pill i{width:7px;height:7px;border-radius:50%;background:var(--good);display:inline-block}
+.pill.wait i{background:var(--accent-2)}
+.abstract{margin-top:32px;padding:20px 22px;background:var(--panel);border:1px solid var(--rule)}
+.abstract b.h{display:block;font:600 .72rem var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.abstract p{margin:0;color:var(--ink-2)}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin-top:28px;border-top:1px solid var(--rule);border-bottom:1px solid var(--rule)}
+@media (max-width:640px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{padding:16px 14px 16px 0;min-width:0}
+.kpi + .kpi{padding-left:14px;border-left:1px solid var(--rule-2)}
+@media (max-width:640px){.kpi:nth-child(odd){padding-left:0;border-left:0}.kpi:nth-child(n+3){border-top:1px solid var(--rule-2)}}
+.kpi b{display:block;font:500 1.65rem/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.kpi span{display:block;font-size:.8rem;color:var(--muted);margin-top:4px}
+.fig{margin-top:28px;min-width:0}
+.fig .frame{background:var(--panel);border:1px solid var(--rule);padding:18px 18px 12px}
+.fig .chart{position:relative;height:300px}
+.fig .chart.tall{height:360px}
+.fig figcaption{font-size:.84rem;color:var(--muted);margin-top:10px;line-height:1.5}
+.fig figcaption b{color:var(--ink-2)}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media (max-width:760px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.grid2 .fig{margin-top:20px}
+.grid2 .chart{height:240px}
+.tablewrap{overflow-x:auto;margin-top:20px;border:1px solid var(--rule);background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:.88rem;font-variant-numeric:tabular-nums}
+th,td{padding:9px 14px;text-align:left;border-bottom:1px solid var(--rule-2);vertical-align:top}
+tr:last-child td{border-bottom:0}
+thead th{font:600 .7rem var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);background:var(--rule-2)}
+td.num,th.num{text-align:right;white-space:nowrap}
+td code,p code,li code{font:500 .84em var(--mono);background:var(--rule-2);padding:1px 5px}
+.phasebar{display:grid;grid-template-columns:minmax(78px,1fr) minmax(0,8fr) minmax(78px,1fr);margin-top:22px;font-size:.78rem;border:1px solid var(--rule)}
+.phasebar div{padding:10px 10px;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.phasebar div b{display:block;font:600 .72rem var(--mono);letter-spacing:.05em;text-transform:uppercase}
+.ph0{background:var(--rule-2)}.ph1{background:var(--accent-soft)}.ph2{background:var(--band)}
+.timeline{margin-top:24px;display:grid;gap:0}
+.ev{display:grid;grid-template-columns:110px minmax(0,1fr);gap:18px;padding:16px 0;border-top:1px solid var(--rule-2)}
+.ev .when{font:600 .78rem var(--mono);color:var(--accent);padding-top:2px}
+.ev b{display:block}
+.ev p{margin:4px 0 0;color:var(--ink-2);font-size:.94rem}
+@media (max-width:520px){.ev{grid-template-columns:minmax(0,1fr);gap:4px}}
+.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;margin-top:20px;border-top:1px solid var(--rule)}
+@media (max-width:640px){.checks{grid-template-columns:minmax(0,1fr)}}
+.check{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;padding:14px 12px 14px 0;border-bottom:1px solid var(--rule-2)}
+.check svg{width:18px;height:18px;margin-top:3px;fill:none;stroke:var(--good);stroke-width:2.2}
+.check b{display:block;font-weight:600}
+.check span{font-size:.86rem;color:var(--muted)}
+.placeholder{margin-top:24px;border:1.5px dashed var(--rule);background:repeating-linear-gradient(-45deg,transparent 0 12px,var(--rule-2) 12px 13px);padding:28px 24px}
+.placeholder .inner{background:var(--panel);border:1px solid var(--rule);padding:20px 22px;max-width:640px}
+.placeholder h4{margin:8px 0 0;font:600 1.15rem var(--serif)}
+.placeholder ul{margin:12px 0 0;padding-left:18px;color:var(--ink-2);font-size:.92rem}
+.placeholder li{margin:4px 0}
+.note{border-left:2px solid var(--accent);padding:2px 0 2px 16px;margin:22px 0;color:var(--ink-2)}
+.method li{margin:8px 0}
+footer{margin-top:88px;padding-top:20px;border-top:1px solid var(--rule);font-size:.8rem;color:var(--muted)}
+</style><style>
+/* Additions for the embedding report; everything else is the base model report's own style. */
+pre.code{margin:20px 0 0;padding:16px 18px;overflow-x:auto;background:var(--panel);border:1px solid var(--rule);font:500 .82rem/1.65 var(--mono);color:var(--ink-2)}
+pre.code .c{color:var(--muted)}
+.links{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.links a{display:inline-flex;align-items:center;gap:7px;font:600 .74rem var(--mono);letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:var(--ink-2);border:1px solid var(--rule);background:var(--panel);padding:7px 12px}
+.links a:hover{color:var(--accent);border-color:var(--accent)}
+tr.us td{background:var(--accent-soft);font-weight:600}
+.legend-note{font-size:.84rem;color:var(--muted)}
 </style>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <a class="brand" href="#top" aria-label="Thelivu-750M-Embedding home">
-      <span class="mark" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"><circle cx="4" cy="11" r="1.6"/><circle cx="12" cy="4.5" r="1.6"/><circle cx="11" cy="12" r="1.6"/><path d="M5.3 10.1 10.6 5.6M5.6 11.2h3.8"/></svg></span>
-      <span>Thelivu <em>Embedding</em></span>
-    </a>
-    <nav class="nav" aria-label="Main">
-      <a class="hide-sm" href="#results">Results</a>
-      <a class="hide-sm" href="#long">Long documents</a>
-      <a class="hide-sm" href="#how">How it works</a>
-      <a class="hide-sm" href="#use">Use it</a>
-      <a class="hide-sm" href="#faq">FAQ</a>
-      <a class="btn btn-primary" href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding"><span class="hide-xs">Model on&nbsp;</span>Hugging Face</a>
-    </nav>
+<header class="topbar" role="banner">
+  <button class="btn" id="menuBtn" type="button" aria-expanded="false" aria-controls="toc"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h12"/></svg><span>Contents</span></button>
+  <div class="name">Thelivu<em>Embedding adapter</em></div>
+  <div class="sp"></div>
+  <div class="now" id="now" aria-live="off"></div>
+  <button class="btn" id="themeBtn" type="button"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3.2"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1"/></svg><span>Dark</span></button>
+  <div class="progress" id="progress"></div>
+</header>
+<div class="shell">
+<nav class="toc" id="toc" aria-label="Contents">
+  <b>Contents</b>
+  <a href="#summary">Summary</a>
+  <a href="#method">1 · Method</a>
+  <a href="#training">2 · Training</a>
+  <a href="#retrieval">3 · Retrieval results</a>
+  <a href="#sizes">4 · Vector sizes</a>
+  <a href="#long">5 · Long documents</a>
+  <a href="#stability">6 · Stability</a>
+  <a href="#usage">7 · Using the adapter</a>
+  <a href="#limits">8 · Limitations</a>
+  <a href="#methods">9 · Methodology</a>
+</nav>
+
+<main>
+<header id="summary">
+  <div class="kicker">Technical report · Embedding adapter</div>
+  <h1>Thelivu-750M-Embedding: A LoRA Adapter That Turns an Encoder–Decoder Base into a Text Embedding Model</h1>
+  <div class="byline">
+    <span><b>Adapter</b> rank-32 LoRA on the encoder, 15.1M parameters</span>
+    <span><b>Base</b> Thelivu-750M, weights unchanged</span>
+    <span><b>Trained</b> 15 – 18 Nov 2026</span>
+    <span><b>Hardware</b> 1 × NVIDIA A100 40 GB</span>
+  </div>
+  <div class="links">
+    <a href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding" target="_blank" rel="noopener noreferrer">Model on Hugging Face</a>
+    <a href="https://github.com/saravanan-a-r/Thelivu/tree/main/adapter/embedding_adapter" target="_blank" rel="noopener noreferrer">Source code</a>
+    <a href="index.html">Base model report</a>
+  </div>
+  <div class="abstract">
+    <b class="h">Abstract</b>
+    <p>Thelivu-750M is an encoder–decoder base model meant to carry small task adapters. This report describes an adapter that makes its encoder an English text embedding model for semantic search and retrieval-augmented generation. A rank-32 LoRA on the 24 encoder layers (15.1M trainable parameters, a 61 MB file) is trained with a contrastive loss over four Matryoshka vector sizes, then three trained adapters are merged and compressed back to rank 32. On ten public retrieval tasks the average nDCG@10 rises from about 0.04 for the plain base to <b>0.610</b>, ahead of all-MiniLM-L6 and sentence-t5-large on the same protocol. Vectors cut to 512 dimensions keep 99.5% of that score. Because the encoder reads 2,048 tokens in one pass, one vector per long document scores 0.494, ahead of every 512-token model tested, and built-in late chunking finds a single fact in documents of up to 32,768 tokens with 0.76–0.92 accuracy. The base weights never change, so the same base keeps serving every other Thelivu adapter.</p>
+  </div>
+  <div class="kpis">
+    <div class="kpi"><b>0.610</b><span>average nDCG@10, ten retrieval tasks</span></div>
+    <div class="kpi"><b>~0.04</b><span>the same base without the adapter</span></div>
+    <div class="kpi"><b>61 MB</b><span>adapter file, fp32</span></div>
+    <div class="kpi"><b>15.1M</b><span>trainable parameters</span></div>
+    <div class="kpi"><b>1,024</b><span>dimensions, cut to 512 / 256 / 128</span></div>
+    <div class="kpi"><b>99.5%</b><span>of the score kept at 512 dimensions</span></div>
+    <div class="kpi"><b>2,048</b><span>tokens read in one pass</span></div>
+    <div class="kpi"><b>0.494</b><span>one vector per long document</span></div>
   </div>
 </header>
-<main id="top">
-  <!-- Hero ------------------------------------------------------------------>
-  <section class="hero" aria-labelledby="hero-title">
-    <div class="wrap">
-      <div>
-        <span class="kicker">LoRA adapter · Semantic search and RAG</span>
-        <h1 id="hero-title">Search by meaning, <span class="grad">not by keywords.</span></h1>
-        <p class="lede">Thelivu-750M-Embedding turns the encoder of the Thelivu-750M base model into a text embedding model. One 61&nbsp;MB adapter maps every question and passage to a vector, so the right document is found even when it shares no words with the question.</p>
-        <div class="cta">
-          <a class="btn btn-primary" href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-            Get the adapter
-          </a>
-          <a class="btn btn-ghost" href="https://github.com/saravanan-a-r/Thelivu/tree/main/adapter/embedding_adapter">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 7-5 5 5 5M16 7l5 5-5 5"/></svg>
-            Source code
-          </a>
-        </div>
-        <div class="stats">
-          <div class="stat card"><b class="num">0.610</b><span>average nDCG@10, ten retrieval tasks</span></div>
-          <div class="stat card"><b class="num">61&nbsp;MB</b><span>adapter on a shared base</span></div>
-          <div class="stat card"><b class="num">2,048</b><span>tokens in one pass</span></div>
-          <div class="stat card"><b class="num">4</b><span>vector sizes, 1,024 to 128</span></div>
-        </div>
-      </div>
-      <div class="search card" role="figure" aria-label="A query and the similarity of three passages to it">
-        <div class="q"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>how do I reset my password?</div>
-        <div class="hit top"><p>Open Settings, choose Security, then select Reset password and follow the emailed link.</p><span class="s">0.79</span><span class="b"><i style="width:79%"></i></span></div>
-        <div class="hit"><p>The invoice is due thirty days after the delivery date.</p><span class="s">0.11</span><span class="b"><i style="width:11%"></i></span></div>
-        <div class="hit"><p>Aurorae are produced when charged particles from the solar wind hit gases in the upper atmosphere.</p><span class="s">0.02</span><span class="b"><i style="width:2%"></i></span></div>
-        <p class="cap">Cosine similarity from the released adapter, for the example in the model card.</p>
-      </div>
-    </div>
-  </section>
-  <!-- Highlights ------------------------------------------------------------>
-  <section id="why" aria-labelledby="why-title">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker">Why it stands out</span>
-        <h2 id="why-title">One base. <span class="grad">A small adapter for search.</span></h2>
-        <p>The base weights never change. The adapter is a separate file, so the same Thelivu base keeps serving every other adapter while it also powers your search.</p>
-      </div>
-      <div class="grid3">
-        <article class="tile card">
-          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
-          <h3>From 0.04 to 0.610</h3>
-          <p>On its own the base scores about 0.04 nDCG@10 on retrieval. The adapter lifts it to 0.610 over ten public English tasks, ahead of all-MiniLM-L6 and sentence-t5-large.</p>
-        </article>
-        <article class="tile card">
-          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/></svg></span>
-          <h3>Science and technical text</h3>
-          <p>Training on title and abstract pairs with formulas and notation lifted SciFact from 0.618 to 0.661 and SciDocs from 0.158 to 0.178, both significant at 95%.</p>
-        </article>
-        <article class="tile card">
-          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg></span>
-          <h3>Long documents, whole</h3>
-          <p>Up to 2,048 tokens in one pass. One vector per document scores 0.494, ahead of every 512-token model tested, and late chunking is built in.</p>
-        </article>
-        <article class="tile card">
-          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12h9"/></svg></span>
-          <h3>Strong on questions</h3>
-          <p>Quora 0.946 (ahead of e5-base), HotpotQA 0.863, FiQA 0.387: question-style retrieval is where it is closest to the leading models.</p>
-        </article>
-        <article class="tile card">
-          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
-          <h3>Self-hosted</h3>
-          <p>Runs on CPU or GPU on your own machine, so no text is sent to a server. Only the encoder is loaded: 358M of the base's parameters.</p>
-        </article>
-        <article class="tile card">
-          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></span>
-          <h3>Reproducible</h3>
-          <p>A stopped run resumes to the same tensors, and the recipe is stable across seeds: 0.6036 ± 0.0024 nDCG@10 over three seeds.</p>
-        </article>
-      </div>
-    </div>
-  </section>
 
-  <!-- Vector sizes ------------------------------------------------------------>
-  <section id="sizes" class="tint" aria-labelledby="sizes-title">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker">Matryoshka vectors</span>
-        <h2 id="sizes-title">Smaller index, <span class="grad">almost the same search.</span></h2>
-        <p>Every vector is trained so that its first 512, 256 or 128 values work on their own. Pick a size and see what it keeps.</p>
-      </div>
-      <div class="dims">
-        <input class="tabs-in" type="radio" name="dim" id="d-1024" checked>
-        <input class="tabs-in" type="radio" name="dim" id="d-512">
-        <input class="tabs-in" type="radio" name="dim" id="d-256">
-        <input class="tabs-in" type="radio" name="dim" id="d-128">
-        <div class="tabs" role="group" aria-label="Choose a vector size">
-          <label for="d-1024">1,024</label>
-          <label for="d-512">512</label>
-          <label for="d-256">256</label>
-          <label for="d-128">128</label>
-        </div>
-        <div class="panes">
-          <div class="pane p-1024">
-            <div class="dimcard card">
-              <div class="l">
-                <span class="lab">Average nDCG@10</span>
-                <div class="v num">0.6098</div>
-                <p>100.0% of the full-size score. The full vector: the best score.</p>
-              </div>
-              <div class="r">
-                <span class="lab">1,024 of 1,024 dimensions</span>
-                <div class="vec" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
-                <div><div class="v num">4.1 GB</div><p>float32 storage per million vectors</p></div>
-              </div>
-            </div>
-          </div>
-          <div class="pane p-512">
-            <div class="dimcard card">
-              <div class="l">
-                <span class="lab">Average nDCG@10</span>
-                <div class="v num">0.6068</div>
-                <p>99.5% of the full-size score. Half the index for 0.5% of the score.</p>
-              </div>
-              <div class="r">
-                <span class="lab">512 of 1,024 dimensions</span>
-                <div class="vec" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-                <div><div class="v num">2.0 GB</div><p>float32 storage per million vectors</p></div>
-              </div>
-            </div>
-          </div>
-          <div class="pane p-256">
-            <div class="dimcard card">
-              <div class="l">
-                <span class="lab">Average nDCG@10</span>
-                <div class="v num">0.5953</div>
-                <p>97.6% of the full-size score. A quarter of the index, 97.6% of the score.</p>
-              </div>
-              <div class="r">
-                <span class="lab">256 of 1,024 dimensions</span>
-                <div class="vec" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-                <div><div class="v num">1.0 GB</div><p>float32 storage per million vectors</p></div>
-              </div>
-            </div>
-          </div>
-          <div class="pane p-128">
-            <div class="dimcard card">
-              <div class="l">
-                <span class="lab">Average nDCG@10</span>
-                <div class="v num">0.5615</div>
-                <p>92.1% of the full-size score. An eighth of the index, for very large collections.</p>
-              </div>
-              <div class="r">
-                <span class="lab">128 of 1,024 dimensions</span>
-                <div class="vec" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-                <div><div class="v num">0.5 GB</div><p>float32 storage per million vectors</p></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-      <p class="note">Average nDCG@10 over the ten retrieval tasks. Each size is unit length on its own; other sizes are refused, because only these four were trained. A control trained without the Matryoshka loss keeps only 0.4622 at 128 dimensions, against 0.5504 with it.</p>
-    </div>
-  </section>
+<section id="method">
+  <h2><span class="n">1</span>Method</h2>
+  <p><b>One base, a small adapter for search.</b> Thelivu-750M is pretrained once, and each capability is added as a LoRA adapter on frozen weights. An embedding model needs only an encoder, so this adapter trains low-rank matrices inside the encoder alone; the decoder is not even loaded when the adapter is used. On its own the base was not trained for embeddings and scores about 0.04 nDCG@10 on retrieval.</p>
+  <p>Questions and documents are encoded with different prefixes, as in e5-style asymmetric retrieval: a question is read as <code>query: …</code> and a document as <code>passage: title. text</code>. The text vector is the mean of the final-layer token vectors, normalised to unit length, so cosine similarity is a dot product.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Component</th><th>Configuration</th></tr></thead>
+    <tbody>
+    <tr><td>Base model</td><td>Thelivu-750M; 24-layer encoder, d_model 1,024; weights frozen and unchanged</td></tr>
+    <tr><td>Adapter</td><td>LoRA with rank-stabilized scaling, rank 32, alpha 8, dropout 0.05</td></tr>
+    <tr><td>Where</td><td>Encoder only: <code>q</code>, <code>k</code>, <code>v</code>, <code>o</code>, <code>gate</code>, <code>up</code> and <code>down</code> projections in all 24 layers</td></tr>
+    <tr><td>Trainable parameters</td><td>15,138,816 (the encoder in use has 358M parameters in total)</td></tr>
+    <tr><td>Input</td><td><code>query: &lt;text&gt;</code> up to 64 tokens; <code>passage: &lt;title&gt;. &lt;text&gt;</code> up to 512 tokens; end token appended</td></tr>
+    <tr><td>Pooling</td><td>Mean over the final-layer token vectors, then L2 normalisation</td></tr>
+    <tr><td>Vector sizes</td><td>1,024, with Matryoshka truncation to 512, 256 and 128; each size normalised on its own</td></tr>
+    <tr><td>Loss</td><td>InfoNCE, temperature 0.02, averaged over the four sizes; a query's other positives are masked out of its negatives</td></tr>
+    <tr><td>Late chunking</td><td>2,048-token window, 256 tokens of overlap, 256-token chunks; each chunk vector is the mean of its own token vectors from a whole-document pass</td></tr>
+    <tr><td>Safety on load</td><td>The adapter records a fingerprint of the base weights and refuses any other base</td></tr>
+    </tbody></table></div>
+</section>
 
-  <!-- Results --------------------------------------------------------------->
-  <section id="results" aria-labelledby="results-title">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker">Benchmarks</span>
-        <h2 id="results-title">Measured on <span class="grad">ten public retrieval tasks.</span></h2>
-        <p>The same task files, the same scoring script and the same corpora for every model. Each model used its own documented prefixes and pooling.</p>
-      </div>
-      <div class="chart card">
-        <h3>Average nDCG@10</h3>
-        <p class="sub">scifact, nfcorpus, arguana, fiqa, scidocs, trec-covid, quora, nq, hotpotqa and msmarco</p>
-          <div class="row"><span class="n">bge-large-en-v1.5<small>335M</small></span><span class="t"><i style="width:98.3%"></i></span><span class="v">0.688</span></div>
-          <div class="row"><span class="n">bge-base-en-v1.5<small>109M</small></span><span class="t"><i style="width:96.9%"></i></span><span class="v">0.678</span></div>
-          <div class="row"><span class="n">arctic-embed-m-v1.5<small>109M</small></span><span class="t"><i style="width:96.3%"></i></span><span class="v">0.674</span></div>
-          <div class="row"><span class="n">e5-large-v2<small>335M</small></span><span class="t"><i style="width:95.0%"></i></span><span class="v">0.665</span></div>
-          <div class="row"><span class="n">e5-base-v2<small>109M</small></span><span class="t"><i style="width:93.0%"></i></span><span class="v">0.651</span></div>
-          <div class="row us"><span class="n">Thelivu-750M-Embedding<small>61 MB adapter</small></span><span class="t"><i style="width:87.1%"></i></span><span class="v">0.610</span></div>
-          <div class="row"><span class="n">all-MiniLM-L6-v2<small>23M</small></span><span class="t"><i style="width:84.1%"></i></span><span class="v">0.589</span></div>
-          <div class="row"><span class="n">sentence-t5-large<small>335M</small></span><span class="t"><i style="width:77.4%"></i></span><span class="v">0.542</span></div>
-          <div class="row"><span class="n">Thelivu base, no adapter<small>373M encoder</small></span><span class="t"><i style="width:5.7%"></i></span><span class="v">~0.04</span></div>
-      </div>
-      <details class="more card">
-        <summary>Every task, and sentence similarity</summary>
-        <div class="scroll">
-          <table>
-            <thead><tr><th>Model</th><th>Params</th><th>scifact</th><th>nfcorpus</th><th>arguana</th><th>fiqa</th><th>scidocs</th><th>trec-covid</th><th>quora</th><th>nq</th><th>hotpotqa</th><th>msmarco</th><th>Avg</th><th>STS-B</th></tr></thead>
-            <tbody>
-              <tr><td>bge-large-en-v1.5</td><td>335M</td><td>0.741</td><td>0.381</td><td>0.643</td><td>0.449</td><td>0.231</td><td>0.777</td><td>0.957</td><td>0.890</td><td>0.907</td><td>0.899</td><td>0.688</td><td>0.875</td></tr>
-              <tr><td>bge-base-en-v1.5</td><td>109M</td><td>0.742</td><td>0.372</td><td>0.628</td><td>0.406</td><td>0.219</td><td>0.792</td><td>0.956</td><td>0.890</td><td>0.885</td><td>0.889</td><td>0.678</td><td>0.864</td></tr>
-              <tr><td>arctic-embed-m-v1.5</td><td>109M</td><td>0.713</td><td>0.364</td><td>0.503</td><td>0.424</td><td>0.216</td><td>0.852</td><td>0.935</td><td>0.926</td><td>0.904</td><td>0.906</td><td>0.674</td><td>0.695</td></tr>
-              <tr><td>e5-large-v2</td><td>335M</td><td>0.733</td><td>0.382</td><td>0.528</td><td>0.410</td><td>0.205</td><td>0.720</td><td>0.941</td><td>0.919</td><td>0.901</td><td>0.907</td><td>0.665</td><td>0.877</td></tr>
-              <tr><td>e5-base-v2</td><td>109M</td><td>0.728</td><td>0.352</td><td>0.525</td><td>0.398</td><td>0.188</td><td>0.704</td><td>0.942</td><td>0.908</td><td>0.879</td><td>0.891</td><td>0.651</td><td>0.865</td></tr>
-              <tr class="us"><td>Thelivu-750M-Embedding</td><td>373M</td><td>0.661</td><td>0.334</td><td>0.467</td><td>0.387</td><td>0.178</td><td>0.646</td><td>0.946</td><td>0.818</td><td>0.863</td><td>0.798</td><td>0.610</td><td>0.797</td></tr>
-              <tr><td>all-MiniLM-L6-v2</td><td>23M</td><td>0.652</td><td>0.310</td><td>0.479</td><td>0.361</td><td>0.217</td><td>0.516</td><td>0.951</td><td>0.844</td><td>0.700</td><td>0.864</td><td>0.589</td><td>0.820</td></tr>
-              <tr><td>sentence-t5-large</td><td>335M</td><td>0.518</td><td>0.315</td><td>0.373</td><td>0.432</td><td>0.156</td><td>0.484</td><td>0.940</td><td>0.829</td><td>0.618</td><td>0.758</td><td>0.542</td><td>0.854</td></tr>
-            </tbody>
-          </table>
-        </div>
-      </details>
-      <p class="note">Five tasks use the full corpus; trec-covid, quora, nq, hotpotqa and msmarco use a corpus sampled to 100,000 documents that keeps every relevant document. Sampling makes those tasks easier, so these scores compare the models with each other, not with the public MTEB leaderboard. Other metrics for the adapter: MRR@10 0.656, Recall@10 0.607, Recall@100 0.735.</p>
-    </div>
-  </section>
+<section id="training">
+  <h2><span class="n">2</span>Training</h2>
+  <p><b>Data.</b> Public English text-pair datasets: question and answer pairs, FAQ pairs, claim and evidence pairs, and title and abstract pairs from science and encyclopedic text, including text with formulas and notation. Only data whose licence allows commercial use was kept, every source was cleaned before training, and every query that matches a test query of the benchmark tasks was removed.</p>
+  <p><b>Batches.</b> Each training step draws from one data source only, so the model cannot tell passages apart by the style of their source. GradCache makes the batch size independent of GPU memory, and the step plan is fixed before training from the seed, the settings and the data, so a resumed run produces the same tensors as an uninterrupted one.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Phase</th><th>What was done</th><th class="num">Steps</th></tr></thead>
+    <tbody>
+    <tr><td>Rank pilot</td><td>Ranks 16, 32 and 64, 1,500 stage-1 steps each; rank 32 kept (rank 64 was only +0.003)</td><td class="num">3 × 1,500</td></tr>
+    <tr><td>Stage 1</td><td>1,024 query–passage pairs per step, in-batch negatives, learning rate 3e-4</td><td class="num">11,219</td></tr>
+    <tr><td>Mining</td><td>Hard negatives for each query with the stage-1 adapter: top 200, skipping the top 30, at most 0.95 of the positive's score, 4 per query</td><td class="num">—</td></tr>
+    <tr><td>Stage 2</td><td>256 queries with up to 4 hard negatives each, learning rate 1e-4</td><td class="num">7,898</td></tr>
+    <tr><td>Continued training</td><td>Stage 1 continued on new science and encyclopedic title–abstract pairs</td><td class="num">4,458</td></tr>
+    <tr><td>Merge</td><td>0.5 × continued training + 0.375 × stage 1 + 0.125 × stage 2, merged exactly, then compressed back to rank 32 by truncated SVD</td><td class="num">—</td></tr>
+    </tbody></table></div>
+  <p>The first full run, rank pilot to stage 2, took about 33 hours on the single GPU. The merge was chosen with half of the benchmark tasks and confirmed on the other half, which shows no loss.</p>
+  <figure class="fig">
+    <div class="frame"><div class="chart"><canvas id="cRound" role="img" aria-label="Average nDCG@10 of each candidate adapter"></canvas></div></div>
+    <figcaption><b>Figure 1.</b> Average nDCG@10 over the ten tasks for each candidate. The released merge adds <b>+0.0072</b> over stage 1 (95% paired-bootstrap interval +0.0046 to +0.0099). Neither the stage-2 adapter alone nor averaging the last checkpoints improved on stage 1, which is why the release is a merge.</figcaption>
+  </figure>
+</section>
 
-  <!-- Long documents -------------------------------------------------------->
-  <section id="long" class="tint" aria-labelledby="long-title">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker">Long documents</span>
-        <h2 id="long-title">Reads a long document <span class="grad">in one pass.</span></h2>
-        <p>Tested on LongEmbed and a 10,000-document sample of MLDR-en: meeting transcripts, TV scripts, books and Wikipedia articles of many thousands of tokens.</p>
-      </div>
-      <div class="pair">
-        <div class="chart card">
-          <h3>One vector per document</h3>
-          <p class="sub">Average nDCG@10 over five long-document tasks</p>
-          <div class="row"><span class="n">bge-m3<small>8k window</small></span><span class="t"><i style="width:92.0%"></i></span><span class="v">0.644</span></div>
-          <div class="row us"><span class="n">Thelivu-750M-Embedding<small>2,048 window</small></span><span class="t"><i style="width:70.6%"></i></span><span class="v">0.494</span></div>
-          <div class="row"><span class="n">arctic-embed-m-v1.5<small>512 window</small></span><span class="t"><i style="width:67.4%"></i></span><span class="v">0.472</span></div>
-          <div class="row"><span class="n">e5-base-v2<small>512 window</small></span><span class="t"><i style="width:66.0%"></i></span><span class="v">0.462</span></div>
-          <div class="row"><span class="n">bge-base-en-v1.5<small>512 window</small></span><span class="t"><i style="width:60.1%"></i></span><span class="v">0.421</span></div>
-          <div class="row"><span class="n">all-MiniLM-L6-v2<small>256 window</small></span><span class="t"><i style="width:50.7%"></i></span><span class="v">0.355</span></div>
-        </div>
-        <div class="chart card">
-          <h3>Same 256-token chunks</h3>
-          <p class="sub">Best chunk wins, average nDCG@10</p>
-          <div class="row"><span class="n">bge-m3<small>8k window</small></span><span class="t"><i style="width:93.7%"></i></span><span class="v">0.843</span></div>
-          <div class="row"><span class="n">e5-base-v2<small>512 window</small></span><span class="t"><i style="width:92.3%"></i></span><span class="v">0.831</span></div>
-          <div class="row us"><span class="n">Thelivu-750M-Embedding<small>2,048 window</small></span><span class="t"><i style="width:87.8%"></i></span><span class="v">0.790</span></div>
-          <div class="row"><span class="n">bge-base-en-v1.5<small>512 window</small></span><span class="t"><i style="width:87.7%"></i></span><span class="v">0.789</span></div>
-          <div class="row"><span class="n">all-MiniLM-L6-v2<small>256 window</small></span><span class="t"><i style="width:84.2%"></i></span><span class="v">0.758</span></div>
-        </div>
-      </div>
-      <div class="chart card" style="margin-top:20px;max-width:1040px">
-        <h3>Finding one fact in a long document, with late chunking</h3>
-        <p class="sub">Needle task, accuracy at each document length in tokens. The best late-chunking result of the models tested.</p>
-        <div class="cols" role="img" aria-label="Needle accuracy with late chunking: 0.80 at 256 tokens, 0.92 at 1K, 0.88 at 2K, 0.88 at 4K, 0.80 at 8K, 0.82 at 16K, 0.76 at 32K.">
-            <div class="col"><span class="v">0.80</span><span class="bar" style="height:68%"></span></div>
-            <div class="col"><span class="v">0.92</span><span class="bar" style="height:78%"></span></div>
-            <div class="col"><span class="v">0.88</span><span class="bar" style="height:75%"></span></div>
-            <div class="col"><span class="v">0.88</span><span class="bar" style="height:75%"></span></div>
-            <div class="col"><span class="v">0.80</span><span class="bar" style="height:68%"></span></div>
-            <div class="col"><span class="v">0.82</span><span class="bar" style="height:70%"></span></div>
-            <div class="col"><span class="v">0.76</span><span class="bar" style="height:65%"></span></div>
-        </div>
-        <div class="col-l" aria-hidden="true"><span>256</span><span>1K</span><span>2K</span><span>4K</span><span>8K</span><span>16K</span><span>32K</span></div>
-      </div>
-      <p class="note">With one vector per document, the 2,048-token window beats every model tested with a 512-token window or shorter; 8k-token models such as bge-m3 score higher. With ordinary chunked search the window makes no difference. Late chunking is the tool for fact lookup in long manuals or contracts; on whole-document questions plain chunks scored higher for every model tested.</p>
-    </div>
-  </section>
+<section id="retrieval">
+  <h2><span class="n">3</span>Retrieval results</h2>
+  <p>Ten public English retrieval tasks (BEIR-style) and one sentence-similarity task, scored with the same task files, the same script and the same corpora for every model; each model used its own documented prefixes and pooling. The adapter lifts the base from about 0.04 to <b>0.610</b> and is strongest on question-style retrieval: quora (0.946, ahead of e5-base), hotpotqa (0.863) and fiqa (0.387) are within 0.01–0.02 of bge-base.</p>
+  <figure class="fig">
+    <div class="frame"><div class="chart tall"><canvas id="cAvg" role="img" aria-label="Average nDCG@10 by model"></canvas></div></div>
+    <figcaption><b>Figure 2.</b> Average nDCG@10 over scifact, nfcorpus, arguana, fiqa, scidocs, trec-covid, quora, nq, hotpotqa and msmarco.</figcaption>
+  </figure>
+  <h3>Per task</h3>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Model</th><th class="num">Params</th><th class="num">scifact</th><th class="num">nfcorpus</th><th class="num">arguana</th><th class="num">fiqa</th><th class="num">scidocs</th><th class="num">trec-covid</th><th class="num">quora</th><th class="num">nq</th><th class="num">hotpotqa</th><th class="num">msmarco</th><th class="num">Avg</th><th class="num">STS-B</th></tr></thead>
+    <tbody>
+    <tr><td>bge-large-en-v1.5</td><td class="num">335M</td><td class="num">0.741</td><td class="num">0.381</td><td class="num">0.643</td><td class="num">0.449</td><td class="num">0.231</td><td class="num">0.777</td><td class="num">0.957</td><td class="num">0.890</td><td class="num">0.907</td><td class="num">0.899</td><td class="num">0.688</td><td class="num">0.875</td></tr>
+    <tr><td>bge-base-en-v1.5</td><td class="num">109M</td><td class="num">0.742</td><td class="num">0.372</td><td class="num">0.628</td><td class="num">0.406</td><td class="num">0.219</td><td class="num">0.792</td><td class="num">0.956</td><td class="num">0.890</td><td class="num">0.885</td><td class="num">0.889</td><td class="num">0.678</td><td class="num">0.864</td></tr>
+    <tr><td>arctic-embed-m-v1.5</td><td class="num">109M</td><td class="num">0.713</td><td class="num">0.364</td><td class="num">0.503</td><td class="num">0.424</td><td class="num">0.216</td><td class="num">0.852</td><td class="num">0.935</td><td class="num">0.926</td><td class="num">0.904</td><td class="num">0.906</td><td class="num">0.674</td><td class="num">0.695</td></tr>
+    <tr><td>e5-large-v2</td><td class="num">335M</td><td class="num">0.733</td><td class="num">0.382</td><td class="num">0.528</td><td class="num">0.410</td><td class="num">0.205</td><td class="num">0.720</td><td class="num">0.941</td><td class="num">0.919</td><td class="num">0.901</td><td class="num">0.907</td><td class="num">0.665</td><td class="num">0.877</td></tr>
+    <tr><td>e5-base-v2</td><td class="num">109M</td><td class="num">0.728</td><td class="num">0.352</td><td class="num">0.525</td><td class="num">0.398</td><td class="num">0.188</td><td class="num">0.704</td><td class="num">0.942</td><td class="num">0.908</td><td class="num">0.879</td><td class="num">0.891</td><td class="num">0.651</td><td class="num">0.865</td></tr>
+    <tr class="us"><td>Thelivu-750M-Embedding</td><td class="num">373M</td><td class="num">0.661</td><td class="num">0.334</td><td class="num">0.467</td><td class="num">0.387</td><td class="num">0.178</td><td class="num">0.646</td><td class="num">0.946</td><td class="num">0.818</td><td class="num">0.863</td><td class="num">0.798</td><td class="num">0.610</td><td class="num">0.797</td></tr>
+    <tr><td>all-MiniLM-L6-v2</td><td class="num">23M</td><td class="num">0.652</td><td class="num">0.310</td><td class="num">0.479</td><td class="num">0.361</td><td class="num">0.217</td><td class="num">0.516</td><td class="num">0.951</td><td class="num">0.844</td><td class="num">0.700</td><td class="num">0.864</td><td class="num">0.589</td><td class="num">0.820</td></tr>
+    <tr><td>sentence-t5-large</td><td class="num">335M</td><td class="num">0.518</td><td class="num">0.315</td><td class="num">0.373</td><td class="num">0.432</td><td class="num">0.156</td><td class="num">0.484</td><td class="num">0.940</td><td class="num">0.829</td><td class="num">0.618</td><td class="num">0.758</td><td class="num">0.542</td><td class="num">0.854</td></tr>
+    <tr><td>Thelivu-750M, no adapter</td><td class="num">373M</td><td class="num">0.057</td><td class="num">0.027</td><td class="num">n/a</td><td class="num">0.002</td><td class="num">0.010</td><td class="num">0.017</td><td class="num">0.240</td><td class="num">0.001</td><td class="num">0.028</td><td class="num">0.012</td><td class="num">~0.04</td><td class="num">0.081</td></tr>
+    </tbody></table></div>
+  <p>Other metrics for the adapter, averaged over the ten tasks: MRR@10 0.656, Recall@10 0.607, Recall@100 0.735.</p>
+  <h3>Science and technical text</h3>
+  <p>Continued training on title–abstract pairs with formulas and scientific notation lifted the science tasks over the first stage-1 adapter, with no significant loss elsewhere.</p>
+  <figure class="fig">
+    <div class="frame"><div class="chart"><canvas id="cSci" role="img" aria-label="Per-task nDCG@10, stage 1 against the released merge"></canvas></div></div>
+    <figcaption><b>Figure 3.</b> nDCG@10 per task, first stage-1 adapter against the released merge. scifact 0.618 → <b>0.661</b> and scidocs 0.158 → <b>0.178</b>, both significant at 95%.</figcaption>
+  </figure>
+  <h3>Full corpora</h3>
+  <p>Five of the tasks above use corpora sampled to 100,000 documents that keep every relevant document, which makes them easier. Scored again on the full corpora and all test queries (up to 8.8 million documents for msmarco), the average is 0.4771 at 1,024 dimensions. The five tasks that were already full are unchanged; the large corpora are harder for any retriever, so this number is not comparable with the sampled table.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Task</th><th class="num">Documents</th><th class="num">Queries</th><th class="num">Sampled 1,024</th><th class="num">Full 1,024</th><th class="num">Full 512</th><th class="num">Full 256</th><th class="num">Full 128</th></tr></thead>
+    <tbody>
+    <tr><td>scifact</td><td class="num">5,183</td><td class="num">300</td><td class="num">0.661</td><td class="num">0.661</td><td class="num">0.665</td><td class="num">0.634</td><td class="num">0.557</td></tr>
+    <tr><td>nfcorpus</td><td class="num">3,633</td><td class="num">323</td><td class="num">0.334</td><td class="num">0.335</td><td class="num">0.331</td><td class="num">0.319</td><td class="num">0.281</td></tr>
+    <tr><td>arguana</td><td class="num">8,674</td><td class="num">1,406</td><td class="num">0.467</td><td class="num">0.469</td><td class="num">0.469</td><td class="num">0.474</td><td class="num">0.442</td></tr>
+    <tr><td>fiqa</td><td class="num">57,638</td><td class="num">648</td><td class="num">0.387</td><td class="num">0.387</td><td class="num">0.384</td><td class="num">0.376</td><td class="num">0.359</td></tr>
+    <tr><td>scidocs</td><td class="num">25,657</td><td class="num">1,000</td><td class="num">0.178</td><td class="num">0.178</td><td class="num">0.175</td><td class="num">0.164</td><td class="num">0.147</td></tr>
+    <tr><td>trec-covid</td><td class="num">171,332</td><td class="num">50</td><td class="num">0.646</td><td class="num">0.597</td><td class="num">0.596</td><td class="num">0.609</td><td class="num">0.588</td></tr>
+    <tr><td>quora</td><td class="num">522,931</td><td class="num">10,000</td><td class="num">0.946</td><td class="num">0.866</td><td class="num">0.864</td><td class="num">0.862</td><td class="num">0.855</td></tr>
+    <tr><td>nq</td><td class="num">2,681,468</td><td class="num">3,452</td><td class="num">0.818</td><td class="num">0.355</td><td class="num">0.348</td><td class="num">0.343</td><td class="num">0.306</td></tr>
+    <tr><td>hotpotqa</td><td class="num">5,233,329</td><td class="num">7,405</td><td class="num">0.863</td><td class="num">0.636</td><td class="num">0.613</td><td class="num">0.571</td><td class="num">0.480</td></tr>
+    <tr><td>msmarco (dev)</td><td class="num">8,841,823</td><td class="num">6,980</td><td class="num">0.797</td><td class="num">0.288</td><td class="num">0.280</td><td class="num">0.272</td><td class="num">0.250</td></tr>
+    <tr class="us"><td>Average of 10</td><td class="num"></td><td class="num"></td><td class="num">0.6098</td><td class="num">0.4771</td><td class="num">0.4724</td><td class="num">0.4624</td><td class="num">0.4266</td></tr>
+    </tbody></table></div>
+</section>
 
-  <!-- How it works ------------------------------------------------------------>
-  <section id="how" aria-labelledby="how-title">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker">How it works</span>
-        <h2 id="how-title">A frozen base, <span class="grad">a trained encoder adapter.</span></h2>
-        <p>Thelivu is an encoder–decoder model. The adapter trains only small low-rank matrices inside the encoder; the decoder is not even loaded.</p>
-      </div>
-      <div class="steps">
-        <article class="step card">
-          <span class="n">1</span>
-          <h3>Prefix the text</h3>
-          <p>Questions are read as <code>query: …</code> and documents as <code>passage: title. text</code>. The model is asymmetric, and the code adds the prefixes for you.</p>
-        </article>
-        <article class="step card">
-          <span class="n">2</span>
-          <h3>Encode with LoRA</h3>
-          <p>A rank-32 LoRA on the q, k, v, o, gate, up and down projections of all 24 encoder layers: 15,138,816 trainable parameters on a frozen base.</p>
-        </article>
-        <article class="step card">
-          <span class="n">3</span>
-          <h3>Pool and normalise</h3>
-          <p>The mean of the final-layer token vectors, L2-normalised to a 1,024-dimension unit vector. Cosine similarity is then a dot product.</p>
-        </article>
-      </div>
-      <div class="spec card">
-        <dl>
-          <dt>Base model</dt><dd>Thelivu-750M, weights unchanged; 24-layer encoder, d_model 1,024</dd>
-          <dt>Method</dt><dd>LoRA with rank-stabilized scaling, rank 32, alpha 8, dropout 0.05</dd>
-          <dt>Adapter file</dt><dd>61 MB in fp32, checked against a fingerprint of the base weights when it loads</dd>
-          <dt>Vectors</dt><dd>1,024 dimensions, Matryoshka sizes 512, 256 and 128</dd>
-          <dt>Text length</dt><dd>Queries up to 64 tokens, passages up to 512; up to 2,048 in one pass with late chunking</dd>
-          <dt>Loss</dt><dd>Contrastive InfoNCE, temperature 0.02, averaged over the four sizes</dd>
-          <dt>Late chunking</dt><dd>2,048-token window, 256 tokens of overlap, 256-token chunks; all adjustable per call</dd>
-          <dt>Language</dt><dd>English</dd>
-        </dl>
-      </div>
-    </div>
-  </section>
+<section id="sizes">
+  <h2><span class="n">4</span>Vector sizes</h2>
+  <p>Every vector is trained so that its first 512, 256 or 128 values work as an embedding on their own. Half the index costs 0.5% of the score; a quarter costs 2.4%.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Dimensions</th><th class="num">Avg nDCG@10</th><th class="num">Share of 1,024</th><th class="num">Float32 storage per 1M vectors</th></tr></thead>
+    <tbody>
+    <tr><td>1,024</td><td class="num">0.6098</td><td class="num">100.0%</td><td class="num">4.1 GB</td></tr>
+    <tr><td>512</td><td class="num">0.6068</td><td class="num">99.5%</td><td class="num">2.0 GB</td></tr>
+    <tr><td>256</td><td class="num">0.5953</td><td class="num">97.6%</td><td class="num">1.0 GB</td></tr>
+    <tr><td>128</td><td class="num">0.5615</td><td class="num">92.1%</td><td class="num">0.5 GB</td></tr>
+    </tbody></table></div>
+  <figure class="fig">
+    <div class="frame"><div class="chart"><canvas id="cDims" role="img" aria-label="Average nDCG@10 by vector size, with and without the Matryoshka loss"></canvas></div></div>
+    <figcaption><b>Figure 4.</b> Why the Matryoshka loss matters. A stage-1 control trained without it matches at full size (0.6037 against 0.6027) but falls to 0.4622 at 128 dimensions, against 0.5504 with it. The loss also gave higher sentence similarity at every size.</figcaption>
+  </figure>
+</section>
 
-  <!-- Use it ------------------------------------------------------------------->
-  <section id="use" class="tint" aria-labelledby="use-title">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker">Use it</span>
-        <h2 id="use-title">A few lines <span class="grad">to your first search.</span></h2>
-        <p>The loading code lives in the GitHub repository; the weights come from Hugging Face. CPU or GPU.</p>
-      </div>
-      <div class="dims">
-        <input class="tabs-in" type="radio" name="use" id="u-py" checked>
-        <input class="tabs-in" type="radio" name="use" id="u-late">
-        <input class="tabs-in" type="radio" name="use" id="u-cli">
-        <div class="tabs" role="group" aria-label="Choose an example">
-          <label for="u-py">Python</label>
-          <label for="u-late">Late chunking and sizes</label>
-          <label for="u-cli">Command line</label>
-        </div>
-        <div class="panes">
-          <div class="pane p-py">
-            <div class="code"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><pre><code><span class="c"># git clone https://github.com/saravanan-a-r/Thelivu</span>
-<span class="c"># pip install torch numpy safetensors tokenizers pyyaml huggingface_hub</span>
-<span class="k">import</span> sys
-<span class="k">from</span> huggingface_hub <span class="k">import</span> snapshot_download
+<section id="long">
+  <h2><span class="n">5</span>Long documents</h2>
+  <p>Evaluated on LongEmbed (2WikiMultihopQA, QMSum, SummScreenFD, NarrativeQA, needle and passkey) and a 10,000-document sample of MLDR-en: meeting transcripts, TV scripts, books and Wikipedia articles of many thousands of tokens. These sets were used for evaluation only.</p>
+  <figure class="fig">
+      <div class="frame"><div class="chart tall"><canvas id="cOne" role="img" aria-label="One vector per document, average nDCG@10"></canvas></div></div>
+      <figcaption><b>Figure 5.</b> One vector per document, cut to each model's window. The 2,048-token window puts the adapter ahead of every model with a 512-token window or shorter.</figcaption>
+    </figure>
+  <figure class="fig">
+      <div class="frame"><div class="chart tall"><canvas id="cChunks" role="img" aria-label="Same 256-token chunks, average nDCG@10"></canvas></div></div>
+      <figcaption><b>Figure 6.</b> The same 256-token chunks for every model, best chunk wins. Here the window makes no difference and the adapter is level with bge-base.</figcaption>
+    </figure>
+  <figure class="fig">
+    <div class="frame"><div class="chart"><canvas id="cNeedle" role="img" aria-label="Needle accuracy by document length"></canvas></div></div>
+    <figcaption><b>Figure 7.</b> Finding one fact hidden in a long document (needle), accuracy by document length in tokens. With late chunking the adapter holds <b>0.76–0.92</b> at every length up to 32,768 tokens, the best late-chunking result of the models tested; the strongest plain-chunk result is shown for reference.</figcaption>
+  </figure>
+  <p class="note">Late chunking is the tool for fact lookup in long manuals or contracts. On questions about a whole document, plain chunks scored higher than late chunking for every model tested, so the adapter offers both, with window and overlap adjustable per call.</p>
+</section>
 
-sys.path.insert(0, <span class="s">"Thelivu/adapter/embedding_adapter"</span>)
-<span class="k">from</span> src.embedder <span class="k">import</span> TextEmbedder
+<section id="stability">
+  <h2><span class="n">6</span>Stability</h2>
+  <p>The stage-1 recipe was trained with three seeds and scored on all tasks at all four sizes. The spread is small at every size, so the results above do not hinge on a lucky run.</p>
+  <div class="tablewrap"><table>
+    <thead><tr><th>Dimensions</th><th class="num">Seed 1234</th><th class="num">Seed 1</th><th class="num">Seed 2</th><th class="num">Mean ± std</th></tr></thead>
+    <tbody>
+    <tr><td>1,024</td><td class="num">0.6027</td><td class="num">0.6018</td><td class="num">0.6064</td><td class="num">0.6036 ± 0.0024</td></tr>
+    <tr><td>512</td><td class="num">0.5999</td><td class="num">0.5979</td><td class="num">0.6020</td><td class="num">0.5999 ± 0.0020</td></tr>
+    <tr><td>256</td><td class="num">0.5846</td><td class="num">0.5867</td><td class="num">0.5904</td><td class="num">0.5872 ± 0.0029</td></tr>
+    <tr><td>128</td><td class="num">0.5504</td><td class="num">0.5537</td><td class="num">0.5582</td><td class="num">0.5541 ± 0.0039</td></tr>
+    </tbody></table></div>
+  <p>Differences between adapters are reported with 95% paired-bootstrap intervals over queries. The gain of the released merge is a single-seed result and is described that way.</p>
+</section>
 
-base = snapshot_download(<span class="s">"Thelivu/Thelivu-750M"</span>,
-    allow_patterns=[<span class="s">"config.json"</span>, <span class="s">"model.safetensors"</span>, <span class="s">"tokenizer.json"</span>])
-adapter = snapshot_download(<span class="s">"Thelivu/Thelivu-750M-Embedding"</span>)
+<section id="usage">
+  <h2><span class="n">7</span>Using the adapter</h2>
+  <p>The loading code is in the GitHub repository and the weights are on Hugging Face. It runs on CPU or GPU; only the encoder of the base is loaded.</p>
+<pre class="code"><span class="c"># git clone https://github.com/saravanan-a-r/Thelivu
+# pip install torch numpy safetensors tokenizers pyyaml huggingface_hub</span>
+import sys
+from huggingface_hub import snapshot_download
 
-embedder = TextEmbedder.from_pretrained(base, adapter, device=<span class="s">"cpu"</span>)  <span class="c"># or "gpu"</span>
+sys.path.insert(0, "Thelivu/adapter/embedding_adapter")
+from src.embedder import TextEmbedder
 
-queries = embedder.encode_queries([<span class="s">"how do I reset my password?"</span>])   <span class="c"># [1, 1024]</span>
-scores = queries @ embedder.encode_passages(passages).T           <span class="c"># cosine similarity</span></code></pre></div>
-          </div>
-          <div class="pane p-late">
-            <div class="code"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><pre><code><span class="c"># One vector per ~256-token chunk, each aware of the whole document</span>
-chunks = embedder.late_chunk(long_document, title=<span class="s">"Refund policy"</span>)
-chunk.text, chunk.start, chunk.end, chunk.vector
+base = snapshot_download("Thelivu/Thelivu-750M",
+    allow_patterns=["config.json", "model.safetensors", "tokenizer.json"])
+adapter = snapshot_download("Thelivu/Thelivu-750M-Embedding")
+embedder = TextEmbedder.from_pretrained(base, adapter, device="cpu")   <span class="c"># or "gpu"</span>
 
-<span class="c"># Your own boundaries, or a different window for one call</span>
-embedder.late_chunk(document, spans=[(0, 812), (812, 1650)])
-embedder.late_chunk(document, window_tokens=1024, overlap_tokens=128, chunk_tokens=128)
+queries = embedder.encode_queries(["how do I reset my password?"])    <span class="c"># [1, 1024]</span>
+scores = queries @ embedder.encode_passages(passages).T               <span class="c"># cosine similarity</span>
+short = embedder.encode_passages(passages, dim=256)                   <span class="c"># smaller vectors</span>
+chunks = embedder.late_chunk(long_document, title="Refund policy")    <span class="c"># late chunking</span></pre>
+  <p>For the three passages of the model card's example (a password reset guide, a sentence about aurorae and an invoice term), the query above scores 0.79, 0.02 and 0.11. Every option, the training commands and the test suite are described in the <a href="https://github.com/saravanan-a-r/Thelivu/tree/main/adapter/embedding_adapter">module README</a>.</p>
+</section>
 
-<span class="c"># Smaller vectors, now or later</span>
-short = embedder.encode_passages(passages, dim=256)
-embedder.truncate(stored_vectors, 256)     <span class="c"># cut vectors you already hold</span>
-embedder.matryoshka(stored_vectors)        <span class="c"># {1024: ..., 512: ..., 256: ..., 128: ...}</span></code></pre></div>
-          </div>
-          <div class="pane p-cli">
-            <div class="code"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><pre><code><span class="c"># from adapter/embedding_adapter</span>
-python embed.py encode --adapter ADAPTER_DIR --query <span class="s">"how do I reset my password?"</span>
-python embed.py encode --adapter ADAPTER_DIR --chunk-file FILE \
-    --window-tokens 1024 --overlap-tokens 128 --dim 256
+<section id="limits">
+  <h2><span class="n">8</span>Limitations</h2>
+  <ul class="method">
+    <li><b>Where other models lead.</b> On the ten-task average the adapter is within about 10% of bge-base and 6% of e5-base, compact models trained only for embeddings. The largest gaps are argument retrieval, biomedical question retrieval and sentence similarity.</li>
+    <li><b>Public benchmarks only.</b> Speed, memory and end-to-end RAG answer quality have not been measured yet; a few hundred of one's own queries are the best test before choosing a retriever.</li>
+    <li><b>Asymmetric by design.</b> It is built for question-to-passage matching; comparing two sentences with each other is not what it was trained for.</li>
+    <li><b>English only, and tied to its base.</b> Other languages were not trained or tested, and the adapter loads only onto Thelivu-750M.</li>
+  </ul>
+</section>
 
-<span class="c"># benchmark an adapter, or the plain base</span>
-python embed.py evaluate --adapter ADAPTER_DIR --device gpu --dims 512,256,128</code></pre></div>
-          </div>
-        </div>
-      </div>
-      <p class="note">Full options, training commands and tests are in the <a href="https://github.com/saravanan-a-r/Thelivu/tree/main/adapter/embedding_adapter">module README</a>.</p>
-    </div>
-  </section>
+<section id="methods">
+  <h2><span class="n">9</span>Methodology</h2>
+  <ol class="method">
+    <li>Retrieval is scored with nDCG@10 and sentence similarity (STS-B test, 1,379 pairs) with Spearman correlation. All models share the task files, the scoring script and the corpora; each uses its own documented prefixes and pooling (CLS for bge and arctic, mean for the others).</li>
+    <li>scifact, nfcorpus, arguana, fiqa and scidocs use their full corpora. trec-covid, quora, nq, hotpotqa and msmarco use corpora sampled to 100,000 documents with seed 0, keeping every relevant document; quora, nq, hotpotqa and msmarco use 1,000–2,000 sampled queries. About 8,700 retrieval queries in all. Sampled scores compare models with each other and are not comparable with the public MTEB leaderboard.</li>
+    <li>Every training query that matches a test query of these tasks was removed before training.</li>
+    <li>Adapter differences use 95% paired-bootstrap intervals over queries. The merge weights were chosen on half of the tasks and confirmed on the other half.</li>
+    <li>Long-document tasks are scored with nDCG@10, needle and passkey with accuracy@1. The one-vector setting cuts each document to the model's window; the chunk settings use the same 256-token chunk boundaries for every model.</li>
+    <li>The full-corpus re-scoring streams each corpus in shards and keeps the running top 100 per query at all four sizes; it was checked against the training code's own metric on small subsets and matched to six decimals.</li>
+  </ol>
+  <footer>
+    <div>© 2026 Saravanan A R. Built on the <a href="https://huggingface.co/Thelivu/Thelivu-750M">Thelivu-750M</a> base model. The adapter weights are released under the Apache License 2.0; the base model and this repository are under the <a href="https://github.com/saravanan-a-r/Thelivu/blob/main/LICENSE">Thelivu License</a>.</div>
+    <div class="meta">Contact: <a href="mailto:sararavi.ar@gmail.com">sararavi.ar@gmail.com</a></div>
+  </footer>
+</section>
 
-  <!-- Training ------------------------------------------------------------------>
-  <section id="training" aria-labelledby="training-title">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker">Training</span>
-        <h2 id="training-title">Built with <span class="grad">a careful recipe.</span></h2>
-        <p>Public English text pairs with licences that allow commercial use, cleaned before training, with every benchmark query removed.</p>
-      </div>
-      <div class="facts">
-        <div class="fact card"><b class="num">11,219</b><span>stage-1 steps of 1,024 pairs, in-batch negatives</span></div>
-        <div class="fact card"><b class="num">3</b><span>trained adapters merged exactly, then compressed back to rank 32</span></div>
-        <div class="fact card"><b class="num">+0.0072</b><span>nDCG@10 from the merge over stage 1 (95% interval +0.0046 to +0.0099)</span></div>
-        <div class="fact card"><b class="num">± 0.0024</b><span>standard deviation over three seeds</span></div>
-      </div>
-      <p class="note">Each step draws from one data source only, so passages cannot be told apart by source style. GradCache keeps the batch size independent of GPU memory, and the step plan is fixed before training, so a resumed run matches an uninterrupted one.</p>
-    </div>
-  </section>
-
-  <!-- Limits --------------------------------------------------------------------->
-  <section id="limits" class="tint" aria-labelledby="limits-title">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker">Good to know</span>
-        <h2 id="limits-title">Choose it <span class="grad">with clear eyes.</span></h2>
-        <p>Where the adapter fits best, and what to check on your own data first.</p>
-      </div>
-      <div class="limits card">
-        <ul>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><p>Compact free models still lead on the ten-task average. <span>The adapter is within about 10% of bge-base and 6% of e5-base; the largest gaps are argument retrieval, biomedical question retrieval and sentence similarity.</span></p></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><p>Measured on public benchmarks. <span>Test with a few hundred of your own queries before choosing a retriever. Speed, memory and end-to-end RAG answer quality are not measured yet.</span></p></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><p>Asymmetric by design. <span>Use encode_queries for questions and encode_passages for documents; comparing two sentences with each other is not what it was trained for.</span></p></li>
-          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><p>English only, and it needs the base. <span>Other languages were not trained or tested, and the adapter loads only onto Thelivu-750M.</span></p></li>
-        </ul>
-      </div>
-    </div>
-  </section>
-
-  <!-- FAQ --------------------------------------------------------------------->
-  <section id="faq" aria-labelledby="faq-title">
-    <div class="wrap">
-      <div class="head">
-        <span class="kicker">Questions</span>
-        <h2 id="faq-title">Frequently asked</h2>
-      </div>
-      <div class="faq">
-        <details class="card"><summary>What do I need to run it?</summary><p>Python with PyTorch, the Thelivu GitHub repository for the loading code, and two downloads from Hugging Face: three files of the base model and the adapter. It runs on CPU or GPU; only the encoder is loaded.</p></details>
-        <details class="card"><summary>Which vector size should I use?</summary><p>1,024 gives the best score. 512 keeps 99.5% of it with half the index, which is a good default for large collections; 256 and 128 trade more quality for less storage.</p></details>
-        <details class="card"><summary>When should I use late chunking?</summary><p>When the answer is one specific fact inside a long document, such as a clause in a contract or a step in a manual. For questions about a whole document, ordinary chunks scored higher in our tests, for every model.</p></details>
-        <details class="card"><summary>Does my text leave my machine?</summary><p>No. The model runs where you run it. Only the downloads of the base and the adapter go over the network.</p></details>
-        <details class="card"><summary>What licence applies?</summary><p>The adapter weights are released under the Apache License 2.0. The Thelivu-750M base model and this repository's code are under the Thelivu License; running the adapter means following the base model's licence for the base's part. For commercial use of the base, <a href="mailto:sararavi.ar@gmail.com">get in touch</a>.</p></details>
-      </div>
-    </div>
-  </section>
-
-  <!-- Final call to action ------------------------------------------------------>
-  <section class="final" aria-labelledby="final-title">
-    <div class="wrap">
-      <div class="box">
-        <h2 id="final-title">Bring semantic search to your documents.</h2>
-        <p>One 61 MB adapter on a shared base. 1,024-dimension vectors, four sizes, documents up to 2,048 tokens in one pass.</p>
-        <div class="cta">
-          <a class="btn btn-primary" href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding">Get the adapter</a>
-          <a class="btn btn-ghost" href="https://github.com/saravanan-a-r/Thelivu/tree/main/adapter/embedding_adapter">Read the source</a>
-        </div>
-      </div>
-    </div>
-  </section>
 </main>
-<footer>
-  <div class="wrap">
-    <span>&copy; 2026 Saravanan A R. Built on the <a href="https://huggingface.co/Thelivu/Thelivu-750M">Thelivu-750M</a> base model.</span>
-    <nav aria-label="Footer">
-      <a href="index.html">Technical report</a>
-      <a href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding">Hugging Face</a>
-      <a href="https://github.com/saravanan-a-r/Thelivu/tree/main/adapter/embedding_adapter">GitHub</a>
-      <a href="https://github.com/saravanan-a-r/Thelivu/blob/main/LICENSE">License</a>
-      <a href="mailto:sararavi.ar@gmail.com">Contact</a>
-    </nav>
-  </div>
-</footer>
+</div>
+
+<script src="assets/chart.umd.min.js"></script>
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const D = {
+  round: [["Stage 2 alone",0.6006],["Stage 1",0.6026],["0.75 · S1 + 0.25 · S2",0.6037],["0.7 · S1 + 0.3 · continued",0.6074],["Released merge",0.6098]],
+  avg: [["bge-large-en-v1.5",0.688],["bge-base-en-v1.5",0.678],["arctic-embed-m-v1.5",0.674],["e5-large-v2",0.665],["e5-base-v2",0.651],["Thelivu-750M-Embedding",0.610],["all-MiniLM-L6-v2",0.589],["sentence-t5-large",0.542],["Thelivu-750M, no adapter",0.04]],
+  tasks: ["scifact","nfcorpus","arguana","fiqa","scidocs","trec-covid","quora","nq","hotpotqa","msmarco"],
+  s1:   [0.618,0.330,0.466,0.383,0.158,0.644,0.946,0.816,0.861,0.804],
+  best: [0.661,0.334,0.467,0.387,0.178,0.646,0.946,0.818,0.863,0.798],
+  dims: ["1,024","512","256","128"],
+  withM: [0.6027,0.5999,0.5846,0.5504],
+  noM:   [0.6037,0.5841,0.5481,0.4622],
+  one: [["bge-m3 (8k)",0.644],["arctic-embed-l-v2.0 (8k)",0.632],["jina-embeddings-v3 (8k)",0.566],["Thelivu-750M-Embedding",0.494],["arctic-embed-m-v1.5",0.472],["e5-base-v2",0.462],["bge-base-en-v1.5",0.421],["all-MiniLM-L6-v2",0.355],["nomic-embed-text-v1.5 (8k)",0.270]],
+  chunks: [["bge-m3 (8k)",0.843],["arctic-embed-l-v2.0 (8k)",0.842],["e5-base-v2",0.831],["arctic-embed-m-v1.5",0.828],["nomic-embed-text-v1.5 (8k)",0.810],["jina-embeddings-v3 (8k)",0.810],["Thelivu-750M-Embedding",0.790],["bge-base-en-v1.5",0.789],["all-MiniLM-L6-v2",0.758]],
+  lengths: ["256","1,024","2,048","4,096","8,192","16,384","32,768"],
+  needleLate:  [0.80,0.92,0.88,0.88,0.80,0.82,0.76],
+  needlePlain: [0.80,0.86,0.72,0.64,0.52,0.54,0.60],
+  needleBgeM3: [0.86,0.86,0.90,0.80,0.74,0.80,0.88],
+  needleBgeM3Late: [0.84,0.46,0.26,0.14,0.14,0.10,0.06]
+};
+let charts=[];
+function draw(){
+  charts.forEach(c=>c.destroy()); charts=[];
+  const ink=css('--ink'), muted=css('--muted'), rule=css('--rule'), r2=css('--rule-2'), A=css('--accent'), A2=css('--accent-2'), A3=css('--accent-3');
+  Chart.defaults.font.family=css('--sans'); Chart.defaults.font.size=12; Chart.defaults.color=muted; Chart.defaults.borderColor=rule;
+  Chart.defaults.plugins.legend.labels.boxWidth=10; Chart.defaults.plugins.legend.labels.boxHeight=10; Chart.defaults.animation=false;
+  const mk=(id,cfg)=>charts.push(new Chart(document.getElementById(id),cfg));
+  const us=l=>/^(Thelivu-750M-Embedding|Released merge)$/.test(l);
+  const hbar=(id,rows,min,max)=>mk(id,{type:'bar',data:{labels:rows.map(r=>r[0]),datasets:[{data:rows.map(r=>r[1]),backgroundColor:rows.map(r=>us(r[0])?A:rule),barThickness:14}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>c.raw.toFixed(3)}}},
+      scales:{x:{min,max,grid:{color:r2},title:{display:true,text:'nDCG@10'}},y:{grid:{display:false},ticks:{color:ink}}}}});
+  hbar('cRound',D.round,0.595,0.612);
+  hbar('cAvg',D.avg,0,0.7);
+  hbar('cOne',D.one,0,0.7);
+  hbar('cChunks',D.chunks,0.7,0.86);
+  mk('cSci',{type:'bar',data:{labels:D.tasks,datasets:[{label:'Stage 1',data:D.s1,backgroundColor:rule},{label:'Released merge',data:D.best,backgroundColor:A}]},
+    options:{maintainAspectRatio:false,scales:{y:{min:0,max:1,grid:{color:r2},title:{display:true,text:'nDCG@10'}},x:{grid:{display:false}}}}});
+  const line=(label,data,color,o={})=>Object.assign({label,data,borderColor:color,backgroundColor:color,pointRadius:3,borderWidth:2,tension:0.2},o);
+  mk('cDims',{type:'line',data:{labels:D.dims,datasets:[line('With Matryoshka loss',D.withM,A),line('Control without it',D.noM,A2,{borderDash:[5,4]})]},
+    options:{maintainAspectRatio:false,scales:{y:{min:0.44,max:0.62,grid:{color:r2},title:{display:true,text:'average nDCG@10'}},x:{grid:{display:false},title:{display:true,text:'dimensions'}}}}});
+  mk('cNeedle',{type:'line',data:{labels:D.lengths,datasets:[line('Thelivu, late chunking',D.needleLate,A,{borderWidth:2.5}),line('Thelivu, plain chunks',D.needlePlain,muted,{borderDash:[5,4]}),line('bge-m3, plain chunks (best other)',D.needleBgeM3,A3),line('bge-m3, late chunking',D.needleBgeM3Late,A2,{borderDash:[2,3]})]},
+    options:{maintainAspectRatio:false,scales:{y:{min:0,max:1,grid:{color:r2},title:{display:true,text:'accuracy@1'}},x:{grid:{display:false},title:{display:true,text:'document length (tokens)'}}}}});
+}
+draw();
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
+new MutationObserver(draw).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+</script>
+
+<button class="btn top" id="top" type="button" aria-label="Back to top">Top ↑</button>
+<script src="assets/site.js"></script>
 </body>
 </html>
