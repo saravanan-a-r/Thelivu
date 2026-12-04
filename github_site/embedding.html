@@ -344,6 +344,7 @@ footer a:hover { color: var(--accent-fg); }
       <a class="hide-sm" href="#long">Long documents</a>
       <a class="hide-sm" href="#how">How it works</a>
       <a class="hide-sm" href="#use">Use it</a>
+      <a class="hide-sm" href="#faq">FAQ</a>
       <a class="btn btn-primary" href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding"><span class="hide-xs">Model on&nbsp;</span>Hugging Face</a>
     </nav>
   </div>
@@ -717,6 +718,56 @@ python embed.py evaluate --adapter ADAPTER_DIR --device gpu --dims 512,256,128</
         <div class="fact card"><b class="num">± 0.0024</b><span>standard deviation over three seeds</span></div>
       </div>
       <p class="note">Each step draws from one data source only, so passages cannot be told apart by source style. GradCache keeps the batch size independent of GPU memory, and the step plan is fixed before training, so a resumed run matches an uninterrupted one.</p>
+    </div>
+  </section>
+
+  <!-- Limits --------------------------------------------------------------------->
+  <section id="limits" class="tint" aria-labelledby="limits-title">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker">Good to know</span>
+        <h2 id="limits-title">Choose it <span class="grad">with clear eyes.</span></h2>
+        <p>Where the adapter fits best, and what to check on your own data first.</p>
+      </div>
+      <div class="limits card">
+        <ul>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><p>Compact free models still lead on the ten-task average. <span>The adapter is within about 10% of bge-base and 6% of e5-base; the largest gaps are argument retrieval, biomedical question retrieval and sentence similarity.</span></p></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><p>Measured on public benchmarks. <span>Test with a few hundred of your own queries before choosing a retriever. Speed, memory and end-to-end RAG answer quality are not measured yet.</span></p></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><p>Asymmetric by design. <span>Use encode_queries for questions and encode_passages for documents; comparing two sentences with each other is not what it was trained for.</span></p></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><p>English only, and it needs the base. <span>Other languages were not trained or tested, and the adapter loads only onto Thelivu-750M.</span></p></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ --------------------------------------------------------------------->
+  <section id="faq" aria-labelledby="faq-title">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker">Questions</span>
+        <h2 id="faq-title">Frequently asked</h2>
+      </div>
+      <div class="faq">
+        <details class="card"><summary>What do I need to run it?</summary><p>Python with PyTorch, the Thelivu GitHub repository for the loading code, and two downloads from Hugging Face: three files of the base model and the adapter. It runs on CPU or GPU; only the encoder is loaded.</p></details>
+        <details class="card"><summary>Which vector size should I use?</summary><p>1,024 gives the best score. 512 keeps 99.5% of it with half the index, which is a good default for large collections; 256 and 128 trade more quality for less storage.</p></details>
+        <details class="card"><summary>When should I use late chunking?</summary><p>When the answer is one specific fact inside a long document, such as a clause in a contract or a step in a manual. For questions about a whole document, ordinary chunks scored higher in our tests, for every model.</p></details>
+        <details class="card"><summary>Does my text leave my machine?</summary><p>No. The model runs where you run it. Only the downloads of the base and the adapter go over the network.</p></details>
+        <details class="card"><summary>What licence applies?</summary><p>The adapter weights are released under the Apache License 2.0. The Thelivu-750M base model and this repository's code are under the Thelivu License; running the adapter means following the base model's licence for the base's part. For commercial use of the base, <a href="mailto:sararavi.ar@gmail.com">get in touch</a>.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- Final call to action ------------------------------------------------------>
+  <section class="final" aria-labelledby="final-title">
+    <div class="wrap">
+      <div class="box">
+        <h2 id="final-title">Bring semantic search to your documents.</h2>
+        <p>One 61 MB adapter on a shared base. 1,024-dimension vectors, four sizes, documents up to 2,048 tokens in one pass.</p>
+        <div class="cta">
+          <a class="btn btn-primary" href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding">Get the adapter</a>
+          <a class="btn btn-ghost" href="https://github.com/saravanan-a-r/Thelivu/tree/main/adapter/embedding_adapter">Read the source</a>
+        </div>
+      </div>
     </div>
   </section>
 </main>
