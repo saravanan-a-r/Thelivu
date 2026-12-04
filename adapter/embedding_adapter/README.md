@@ -1,8 +1,9 @@
-# Thelivu Embedding Adapter
+# Thelivu-750M-Embedding
 
 **Semantic search and RAG retrieval on the Thelivu base model, from one 61 MB LoRA adapter.**
 
-The embedding adapter turns the encoder of the Thelivu base model into a text embedding model. It maps a
+Thelivu-750M-Embedding is a LoRA adapter that turns the encoder of the
+[Thelivu-750M](https://huggingface.co/Thelivu/Thelivu-750M) base model into a text embedding model. It maps a
 question or a passage to a 1,024-dimension unit vector, so that texts with close meanings get close vectors.
 The base weights are never changed: the adapter is a separate file, and the same base keeps serving every
 other Thelivu adapter.
@@ -15,6 +16,8 @@ other Thelivu adapter.
 | **Context** | 512 tokens per passage for ordinary search; up to 2,048 tokens in one pass with late chunking |
 | **Runs on** | CPU or GPU; only the encoder is loaded (358M of the base's parameters) |
 | **Language** | English |
+| **Weights** | [Thelivu/Thelivu-750M-Embedding](https://huggingface.co/Thelivu/Thelivu-750M-Embedding) on Hugging Face |
+| **Project page** | [Benchmarks, demo and usage](https://saravanan-a-r.github.io/Thelivu/embedding.html) |
 
 ## Highlights
 
@@ -36,19 +39,30 @@ other Thelivu adapter.
 
 ## Quick start
 
-The module reads the base model code from `model/src` and nothing else from this repository. It needs a
-Thelivu base model folder (`config.json`, `model.safetensors`, `tokenizer.json`) and a trained adapter
-folder (`adapter.safetensors`, `adapter_config.json`). Model weights are not stored in git.
+The module reads the base model code from `model/src` and nothing else from this repository. The weights
+are on Hugging Face: the base needs only three files (`config.json`, `model.safetensors`,
+`tokenizer.json`), and the adapter is `adapter.safetensors` with its `adapter_config.json`. Model weights
+are not stored in git.
 
 ```bash
-pip install torch numpy safetensors tokenizers pyyaml
-cd adapter/embedding_adapter
+git clone https://github.com/saravanan-a-r/Thelivu
+pip install torch numpy safetensors tokenizers pyyaml huggingface_hub
 ```
 
 ```python
+import sys
+from huggingface_hub import snapshot_download
+
+sys.path.insert(0, "Thelivu/adapter/embedding_adapter")
 from src.embedder import TextEmbedder
 
-embedder = TextEmbedder.from_pretrained(base_folder, adapter_folder, device="cpu")   # or "gpu"
+base = snapshot_download(
+    "Thelivu/Thelivu-750M",
+    allow_patterns=["config.json", "model.safetensors", "tokenizer.json"],
+)
+adapter = snapshot_download("Thelivu/Thelivu-750M-Embedding")
+
+embedder = TextEmbedder.from_pretrained(base, adapter, device="cpu")   # or "gpu"
 
 passages = [
     "Open Settings, choose Security, then select Reset password and follow the emailed link.",
@@ -57,6 +71,7 @@ passages = [
 ]
 queries = embedder.encode_queries(["how do I reset my password?"])    # [1, 1024], unit length
 scores = queries @ embedder.encode_passages(passages).T               # cosine similarity
+# [[0.79, 0.02, 0.11]]
 
 short = embedder.encode_passages(passages, dim=256)                   # smaller vectors, smaller index
 chunks = embedder.late_chunk(long_document, title="Refund policy")    # one vector per ~256-token chunk
@@ -176,7 +191,7 @@ comparable with each other but not with the public MTEB leaderboard.
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | bge-base-en-v1.5 | 109M | 0.742 | 0.372 | 0.628 | 0.406 | 0.219 | 0.792 | 0.956 | 0.890 | 0.885 | 0.889 | **0.678** | 0.864 |
 | e5-base-v2 | 109M | 0.728 | 0.352 | 0.525 | 0.398 | 0.188 | 0.704 | 0.942 | 0.908 | 0.879 | 0.891 | **0.651** | 0.865 |
-| **Thelivu Embedding** | 373M | 0.661 | 0.334 | 0.467 | 0.387 | 0.178 | 0.646 | 0.946 | 0.818 | 0.863 | 0.798 | **0.610** | 0.797 |
+| **Thelivu-750M-Embedding** | 373M | 0.661 | 0.334 | 0.467 | 0.387 | 0.178 | 0.646 | 0.946 | 0.818 | 0.863 | 0.798 | **0.610** | 0.797 |
 | all-MiniLM-L6-v2 | 23M | 0.652 | 0.310 | 0.479 | 0.361 | 0.217 | 0.516 | 0.951 | 0.844 | 0.700 | 0.864 | **0.589** | 0.820 |
 | sentence-t5-large | 335M | 0.518 | 0.315 | 0.373 | 0.432 | 0.156 | 0.484 | 0.940 | 0.829 | 0.618 | 0.758 | **0.542** | 0.854 |
 | Thelivu base, no adapter | 373M | 0.057 | 0.027 | n/a | 0.002 | 0.010 | 0.017 | 0.240 | 0.001 | 0.028 | 0.012 | **~0.04** | 0.081 |
@@ -212,7 +227,7 @@ dimensions, against 0.5504 with it.
 Tested on LongEmbed (2WikiMultihopQA, QMSum, SummScreenFD, NarrativeQA, needle, passkey) and MLDR-en (a
 10,000-document sample). Average nDCG@10 over the five real tasks:
 
-| Setting | Thelivu Embedding | bge-base | e5-base | all-MiniLM-L6 | bge-m3 (8k) |
+| Setting | Thelivu-750M-Embedding | bge-base | e5-base | all-MiniLM-L6 | bge-m3 (8k) |
 |---|---|---|---|---|---|
 | One vector per document (cut to the model's window) | **0.494** | 0.421 | 0.462 | 0.355 | 0.644 |
 | Same 256-token chunks, best chunk wins | 0.790 | 0.789 | 0.831 | 0.758 | 0.843 |
@@ -272,8 +287,16 @@ The detailed run history (every experiment, including the ones that did not help
 
 ## License
 
-This module is covered by the [Thelivu License](../../LICENSE) at the repository root, like the rest of
-the repository. Commercial use is available under a separate written agreement; see [Contact](#contact).
+- **This module's code** is covered by the [Thelivu License](../../LICENSE) at the repository root, like the
+  rest of the repository.
+- **The released adapter weights** (`adapter.safetensors`, `adapter_config.json`, `config.json`) are under
+  the Apache License 2.0, as stated on the
+  [model card](https://huggingface.co/Thelivu/Thelivu-750M-Embedding).
+- **The base model, Thelivu-750M,** is under the Thelivu License. The adapter does nothing without the base
+  and loads only onto it, so running the two together means following the base model's license for the
+  base's part.
+
+Commercial use of the base model is available under a separate written agreement; see [Contact](#contact).
 
 ## Contact
 
