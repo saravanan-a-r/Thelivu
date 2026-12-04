@@ -27,7 +27,7 @@ jobs:
       - name: Keep only the files the site serves
         run: |
           mkdir _site
-          cp -r github_site/index.html github_site/privacy.html github_site/echomebetter.html github_site/404.html github_site/favicon.svg github_site/.nojekyll github_site/assets _site/
+          cp -r github_site/index.html github_site/privacy.html github_site/echomebetter.html github_site/embedding.html github_site/404.html github_site/favicon.svg github_site/.nojekyll github_site/assets _site/
       - name: Check the Add to Chrome links
         run: |
           if grep -n "chromewebstore.google.com/search" _site/*.html; then
