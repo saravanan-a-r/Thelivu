@@ -340,9 +340,10 @@ footer a:hover { color: var(--accent-fg); }
       <span>Thelivu <em>Embedding</em></span>
     </a>
     <nav class="nav" aria-label="Main">
-      <a class="hide-sm" href="#why">Why</a>
       <a class="hide-sm" href="#results">Results</a>
       <a class="hide-sm" href="#long">Long documents</a>
+      <a class="hide-sm" href="#how">How it works</a>
+      <a class="hide-sm" href="#use">Use it</a>
       <a class="btn btn-primary" href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding"><span class="hide-xs">Model on&nbsp;</span>Hugging Face</a>
     </nav>
   </div>
@@ -593,6 +594,129 @@ footer a:hover { color: var(--accent-fg); }
         <div class="col-l" aria-hidden="true"><span>256</span><span>1K</span><span>2K</span><span>4K</span><span>8K</span><span>16K</span><span>32K</span></div>
       </div>
       <p class="note">With one vector per document, the 2,048-token window beats every model tested with a 512-token window or shorter; 8k-token models such as bge-m3 score higher. With ordinary chunked search the window makes no difference. Late chunking is the tool for fact lookup in long manuals or contracts; on whole-document questions plain chunks scored higher for every model tested.</p>
+    </div>
+  </section>
+
+  <!-- How it works ------------------------------------------------------------>
+  <section id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker">How it works</span>
+        <h2 id="how-title">A frozen base, <span class="grad">a trained encoder adapter.</span></h2>
+        <p>Thelivu is an encoder–decoder model. The adapter trains only small low-rank matrices inside the encoder; the decoder is not even loaded.</p>
+      </div>
+      <div class="steps">
+        <article class="step card">
+          <span class="n">1</span>
+          <h3>Prefix the text</h3>
+          <p>Questions are read as <code>query: …</code> and documents as <code>passage: title. text</code>. The model is asymmetric, and the code adds the prefixes for you.</p>
+        </article>
+        <article class="step card">
+          <span class="n">2</span>
+          <h3>Encode with LoRA</h3>
+          <p>A rank-32 LoRA on the q, k, v, o, gate, up and down projections of all 24 encoder layers: 15,138,816 trainable parameters on a frozen base.</p>
+        </article>
+        <article class="step card">
+          <span class="n">3</span>
+          <h3>Pool and normalise</h3>
+          <p>The mean of the final-layer token vectors, L2-normalised to a 1,024-dimension unit vector. Cosine similarity is then a dot product.</p>
+        </article>
+      </div>
+      <div class="spec card">
+        <dl>
+          <dt>Base model</dt><dd>Thelivu-750M, weights unchanged; 24-layer encoder, d_model 1,024</dd>
+          <dt>Method</dt><dd>LoRA with rank-stabilized scaling, rank 32, alpha 8, dropout 0.05</dd>
+          <dt>Adapter file</dt><dd>61 MB in fp32, checked against a fingerprint of the base weights when it loads</dd>
+          <dt>Vectors</dt><dd>1,024 dimensions, Matryoshka sizes 512, 256 and 128</dd>
+          <dt>Text length</dt><dd>Queries up to 64 tokens, passages up to 512; up to 2,048 in one pass with late chunking</dd>
+          <dt>Loss</dt><dd>Contrastive InfoNCE, temperature 0.02, averaged over the four sizes</dd>
+          <dt>Late chunking</dt><dd>2,048-token window, 256 tokens of overlap, 256-token chunks; all adjustable per call</dd>
+          <dt>Language</dt><dd>English</dd>
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <!-- Use it ------------------------------------------------------------------->
+  <section id="use" class="tint" aria-labelledby="use-title">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker">Use it</span>
+        <h2 id="use-title">A few lines <span class="grad">to your first search.</span></h2>
+        <p>The loading code lives in the GitHub repository; the weights come from Hugging Face. CPU or GPU.</p>
+      </div>
+      <div class="dims">
+        <input class="tabs-in" type="radio" name="use" id="u-py" checked>
+        <input class="tabs-in" type="radio" name="use" id="u-late">
+        <input class="tabs-in" type="radio" name="use" id="u-cli">
+        <div class="tabs" role="group" aria-label="Choose an example">
+          <label for="u-py">Python</label>
+          <label for="u-late">Late chunking and sizes</label>
+          <label for="u-cli">Command line</label>
+        </div>
+        <div class="panes">
+          <div class="pane p-py">
+            <div class="code"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><pre><code><span class="c"># git clone https://github.com/saravanan-a-r/Thelivu</span>
+<span class="c"># pip install torch numpy safetensors tokenizers pyyaml huggingface_hub</span>
+<span class="k">import</span> sys
+<span class="k">from</span> huggingface_hub <span class="k">import</span> snapshot_download
+
+sys.path.insert(0, <span class="s">"Thelivu/adapter/embedding_adapter"</span>)
+<span class="k">from</span> src.embedder <span class="k">import</span> TextEmbedder
+
+base = snapshot_download(<span class="s">"Thelivu/Thelivu-750M"</span>,
+    allow_patterns=[<span class="s">"config.json"</span>, <span class="s">"model.safetensors"</span>, <span class="s">"tokenizer.json"</span>])
+adapter = snapshot_download(<span class="s">"Thelivu/Thelivu-750M-Embedding"</span>)
+
+embedder = TextEmbedder.from_pretrained(base, adapter, device=<span class="s">"cpu"</span>)  <span class="c"># or "gpu"</span>
+
+queries = embedder.encode_queries([<span class="s">"how do I reset my password?"</span>])   <span class="c"># [1, 1024]</span>
+scores = queries @ embedder.encode_passages(passages).T           <span class="c"># cosine similarity</span></code></pre></div>
+          </div>
+          <div class="pane p-late">
+            <div class="code"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><pre><code><span class="c"># One vector per ~256-token chunk, each aware of the whole document</span>
+chunks = embedder.late_chunk(long_document, title=<span class="s">"Refund policy"</span>)
+chunk.text, chunk.start, chunk.end, chunk.vector
+
+<span class="c"># Your own boundaries, or a different window for one call</span>
+embedder.late_chunk(document, spans=[(0, 812), (812, 1650)])
+embedder.late_chunk(document, window_tokens=1024, overlap_tokens=128, chunk_tokens=128)
+
+<span class="c"># Smaller vectors, now or later</span>
+short = embedder.encode_passages(passages, dim=256)
+embedder.truncate(stored_vectors, 256)     <span class="c"># cut vectors you already hold</span>
+embedder.matryoshka(stored_vectors)        <span class="c"># {1024: ..., 512: ..., 256: ..., 128: ...}</span></code></pre></div>
+          </div>
+          <div class="pane p-cli">
+            <div class="code"><div class="bar" aria-hidden="true"><i></i><i></i><i></i></div><pre><code><span class="c"># from adapter/embedding_adapter</span>
+python embed.py encode --adapter ADAPTER_DIR --query <span class="s">"how do I reset my password?"</span>
+python embed.py encode --adapter ADAPTER_DIR --chunk-file FILE \
+    --window-tokens 1024 --overlap-tokens 128 --dim 256
+
+<span class="c"># benchmark an adapter, or the plain base</span>
+python embed.py evaluate --adapter ADAPTER_DIR --device gpu --dims 512,256,128</code></pre></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">Full options, training commands and tests are in the <a href="https://github.com/saravanan-a-r/Thelivu/tree/main/adapter/embedding_adapter">module README</a>.</p>
+    </div>
+  </section>
+
+  <!-- Training ------------------------------------------------------------------>
+  <section id="training" aria-labelledby="training-title">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker">Training</span>
+        <h2 id="training-title">Built with <span class="grad">a careful recipe.</span></h2>
+        <p>Public English text pairs with licences that allow commercial use, cleaned before training, with every benchmark query removed.</p>
+      </div>
+      <div class="facts">
+        <div class="fact card"><b class="num">11,219</b><span>stage-1 steps of 1,024 pairs, in-batch negatives</span></div>
+        <div class="fact card"><b class="num">3</b><span>trained adapters merged exactly, then compressed back to rank 32</span></div>
+        <div class="fact card"><b class="num">+0.0072</b><span>nDCG@10 from the merge over stage 1 (95% interval +0.0046 to +0.0099)</span></div>
+        <div class="fact card"><b class="num">± 0.0024</b><span>standard deviation over three seeds</span></div>
+      </div>
+      <p class="note">Each step draws from one data source only, so passages cannot be told apart by source style. GradCache keeps the batch size independent of GPU memory, and the step plan is fixed before training, so a resumed run matches an uninterrupted one.</p>
     </div>
   </section>
 </main>
