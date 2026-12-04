@@ -340,6 +340,8 @@ footer a:hover { color: var(--accent-fg); }
       <span>Thelivu <em>Embedding</em></span>
     </a>
     <nav class="nav" aria-label="Main">
+      <a class="hide-sm" href="#why">Why</a>
+      <a class="hide-sm" href="#sizes">Vector sizes</a>
       <a class="btn btn-primary" href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding"><span class="hide-xs">Model on&nbsp;</span>Hugging Face</a>
     </nav>
   </div>
@@ -376,6 +378,130 @@ footer a:hover { color: var(--accent-fg); }
         <div class="hit"><p>Aurorae are produced when charged particles from the solar wind hit gases in the upper atmosphere.</p><span class="s">0.02</span><span class="b"><i style="width:2%"></i></span></div>
         <p class="cap">Cosine similarity from the released adapter, for the example in the model card.</p>
       </div>
+    </div>
+  </section>
+  <!-- Highlights ------------------------------------------------------------>
+  <section id="why" aria-labelledby="why-title">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker">Why it stands out</span>
+        <h2 id="why-title">One base. <span class="grad">A small adapter for search.</span></h2>
+        <p>The base weights never change. The adapter is a separate file, so the same Thelivu base keeps serving every other adapter while it also powers your search.</p>
+      </div>
+      <div class="grid3">
+        <article class="tile card">
+          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg></span>
+          <h3>From 0.04 to 0.610</h3>
+          <p>On its own the base scores about 0.04 nDCG@10 on retrieval. The adapter lifts it to 0.610 over ten public English tasks, ahead of all-MiniLM-L6 and sentence-t5-large.</p>
+        </article>
+        <article class="tile card">
+          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6L4.5 18.5A1.7 1.7 0 0 0 6 21h12a1.7 1.7 0 0 0 1.5-2.5L14 9V3"/></svg></span>
+          <h3>Science and technical text</h3>
+          <p>Training on title and abstract pairs with formulas and notation lifted SciFact from 0.618 to 0.661 and SciDocs from 0.158 to 0.178, both significant at 95%.</p>
+        </article>
+        <article class="tile card">
+          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h5"/></svg></span>
+          <h3>Long documents, whole</h3>
+          <p>Up to 2,048 tokens in one pass. One vector per document scores 0.494, ahead of every 512-token model tested, and late chunking is built in.</p>
+        </article>
+        <article class="tile card">
+          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 9 9M12 7a5 5 0 1 0 5 5M12 12h9"/></svg></span>
+          <h3>Strong on questions</h3>
+          <p>Quora 0.946 (ahead of e5-base), HotpotQA 0.863, FiQA 0.387: question-style retrieval is where it is closest to the leading models.</p>
+        </article>
+        <article class="tile card">
+          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg></span>
+          <h3>Self-hosted</h3>
+          <p>Runs on CPU or GPU on your own machine, so no text is sent to a server. Only the encoder is loaded: 358M of the base's parameters.</p>
+        </article>
+        <article class="tile card">
+          <span class="ic" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></span>
+          <h3>Reproducible</h3>
+          <p>A stopped run resumes to the same tensors, and the recipe is stable across seeds: 0.6036 ± 0.0024 nDCG@10 over three seeds.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vector sizes ------------------------------------------------------------>
+  <section id="sizes" class="tint" aria-labelledby="sizes-title">
+    <div class="wrap">
+      <div class="head">
+        <span class="kicker">Matryoshka vectors</span>
+        <h2 id="sizes-title">Smaller index, <span class="grad">almost the same search.</span></h2>
+        <p>Every vector is trained so that its first 512, 256 or 128 values work on their own. Pick a size and see what it keeps.</p>
+      </div>
+      <div class="dims">
+        <input class="tabs-in" type="radio" name="dim" id="d-1024" checked>
+        <input class="tabs-in" type="radio" name="dim" id="d-512">
+        <input class="tabs-in" type="radio" name="dim" id="d-256">
+        <input class="tabs-in" type="radio" name="dim" id="d-128">
+        <div class="tabs" role="group" aria-label="Choose a vector size">
+          <label for="d-1024">1,024</label>
+          <label for="d-512">512</label>
+          <label for="d-256">256</label>
+          <label for="d-128">128</label>
+        </div>
+        <div class="panes">
+          <div class="pane p-1024">
+            <div class="dimcard card">
+              <div class="l">
+                <span class="lab">Average nDCG@10</span>
+                <div class="v num">0.6098</div>
+                <p>100.0% of the full-size score. The full vector: the best score.</p>
+              </div>
+              <div class="r">
+                <span class="lab">1,024 of 1,024 dimensions</span>
+                <div class="vec" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div>
+                <div><div class="v num">4.1 GB</div><p>float32 storage per million vectors</p></div>
+              </div>
+            </div>
+          </div>
+          <div class="pane p-512">
+            <div class="dimcard card">
+              <div class="l">
+                <span class="lab">Average nDCG@10</span>
+                <div class="v num">0.6068</div>
+                <p>99.5% of the full-size score. Half the index for 0.5% of the score.</p>
+              </div>
+              <div class="r">
+                <span class="lab">512 of 1,024 dimensions</span>
+                <div class="vec" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <div><div class="v num">2.0 GB</div><p>float32 storage per million vectors</p></div>
+              </div>
+            </div>
+          </div>
+          <div class="pane p-256">
+            <div class="dimcard card">
+              <div class="l">
+                <span class="lab">Average nDCG@10</span>
+                <div class="v num">0.5953</div>
+                <p>97.6% of the full-size score. A quarter of the index, 97.6% of the score.</p>
+              </div>
+              <div class="r">
+                <span class="lab">256 of 1,024 dimensions</span>
+                <div class="vec" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <div><div class="v num">1.0 GB</div><p>float32 storage per million vectors</p></div>
+              </div>
+            </div>
+          </div>
+          <div class="pane p-128">
+            <div class="dimcard card">
+              <div class="l">
+                <span class="lab">Average nDCG@10</span>
+                <div class="v num">0.5615</div>
+                <p>92.1% of the full-size score. An eighth of the index, for very large collections.</p>
+              </div>
+              <div class="r">
+                <span class="lab">128 of 1,024 dimensions</span>
+                <div class="vec" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+                <div><div class="v num">0.5 GB</div><p>float32 storage per million vectors</p></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <p class="note">Average nDCG@10 over the ten retrieval tasks. Each size is unit length on its own; other sizes are refused, because only these four were trained. A control trained without the Matryoshka loss keeps only 0.4622 at 128 dimensions, against 0.5504 with it.</p>
     </div>
   </section>
 </main>
