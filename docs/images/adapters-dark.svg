@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="The Thelivu base model with its LoRA adapters: five Rewrite styles and the Embedding adapter">
+<defs>
+<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#0d9488"/></linearGradient>
+<filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#000000" flood-opacity="0.45"/></filter>
+</defs>
+<rect width="960" height="470" rx="20" fill="#0d1117"/>
+<g filter="url(#sh)"><rect x="290" y="28" width="380" height="104" rx="18" fill="url(#g)"/></g>
+<text x="318" y="58" font-size="11" font-weight="700" letter-spacing="1.6" fill="#ffffff" fill-opacity=".75">BASE MODEL · DOWNLOADED ONCE</text>
+<text x="318" y="92" font-size="28" font-weight="800" fill="#ffffff">Thelivu <tspan font-weight="500" fill-opacity=".85">· 752M</tspan></text>
+<text x="318" y="115" font-size="13" fill="#ffffff" fill-opacity=".8">Encoder–decoder · weights stay frozen</text>
+<path d="M480.0 132 V172" stroke="#3b4352" stroke-width="2" fill="none"/>
+<path d="M250.0 172 H840.0" stroke="#3b4352" stroke-width="2" fill="none" stroke-linecap="round"/>
+<circle cx="480.0" cy="172" r="4.5" fill="#3b4352"/>
+<path d="M250.0 172 V212" stroke="#3b4352" stroke-width="2"/>
+<circle cx="250.0" cy="212" r="5" fill="#0d1117" stroke="#a78bfa" stroke-width="2"/>
+<path d="M610.0 172 V212" stroke="#3b4352" stroke-width="2"/>
+<circle cx="610.0" cy="212" r="5" fill="#0d1117" stroke="#2dd4bf" stroke-width="2"/>
+<path d="M840.0 172 V212" stroke="#3b4352" stroke-width="2" stroke-dasharray="5 5"/>
+<circle cx="840.0" cy="212" r="5" fill="#0d1117" stroke="#7d8590" stroke-width="2"/>
+<g filter="url(#sh)"><rect x="40" y="212" width="420" height="196" rx="16" fill="#151b23" stroke="#2a3140"/></g>
+<clipPath id="c-rw"><rect x="40" y="212" width="420" height="196" rx="16"/></clipPath><rect x="40" y="212" width="420" height="5" fill="#a78bfa" clip-path="url(#c-rw)"/>
+<text x="64" y="248" font-size="11" font-weight="700" letter-spacing="1.6" fill="#a78bfa">REWRITE · 5 ADAPTERS</text>
+<text x="64" y="272" font-size="17" font-weight="700" fill="#f0f3f6">Five writing styles</text>
+<text x="64" y="292" font-size="12.5" fill="#a9b1bd">Run on-device in the EchoMeBetter browser extension</text>
+<rect x="64" y="312" width="124" height="34" rx="17" fill="#1e1838" stroke="#3d3266"/><circle cx="81" cy="329" r="4" fill="#a78bfa"/><text x="93" y="334" font-size="13.5" font-weight="600" fill="#a78bfa">Professional</text>
+<rect x="198" y="312" width="100" height="34" rx="17" fill="#1e1838" stroke="#3d3266"/><circle cx="215" cy="329" r="4" fill="#a78bfa"/><text x="227" y="334" font-size="13.5" font-weight="600" fill="#a78bfa">Grammar</text>
+<rect x="308" y="312" width="96" height="34" rx="17" fill="#1e1838" stroke="#3d3266"/><circle cx="325" cy="329" r="4" fill="#a78bfa"/><text x="337" y="334" font-size="13.5" font-weight="600" fill="#a78bfa">Friendly</text>
+<rect x="64" y="356" width="94" height="34" rx="17" fill="#1e1838" stroke="#3d3266"/><circle cx="81" cy="373" r="4" fill="#a78bfa"/><text x="93" y="378" font-size="13.5" font-weight="600" fill="#a78bfa">Concise</text>
+<rect x="168" y="356" width="104" height="34" rx="17" fill="#1e1838" stroke="#3d3266"/><circle cx="185" cy="373" r="4" fill="#a78bfa"/><text x="197" y="378" font-size="13.5" font-weight="600" fill="#a78bfa">Elaborate</text>
+<g filter="url(#sh)"><rect x="480" y="212" width="260" height="196" rx="16" fill="#151b23" stroke="#2a3140"/></g>
+<clipPath id="c-em"><rect x="480" y="212" width="260" height="196" rx="16"/></clipPath><rect x="480" y="212" width="260" height="5" fill="#2dd4bf" clip-path="url(#c-em)"/>
+<text x="504" y="248" font-size="11" font-weight="700" letter-spacing="1.6" fill="#2dd4bf">EMBEDDING</text>
+<text x="504" y="272" font-size="17" font-weight="700" fill="#f0f3f6">Semantic search</text>
+<text x="504" y="292" font-size="12.5" fill="#a9b1bd">Retrieval for RAG</text>
+<rect x="504" y="312" width="212" height="34" rx="17" fill="#0f2624" stroke="#1f4a45"/><circle cx="521" cy="329" r="4" fill="#2dd4bf"/><text x="533" y="334" font-size="12.5" font-weight="600" fill="#2dd4bf">Thelivu-750M-Embedding</text>
+<text x="504" y="375" font-size="12" fill="#7d8590">1,024-d · Matryoshka</text>
+<text x="504" y="392" font-size="12" fill="#7d8590">late chunking · 61 MB</text>
+<rect x="760" y="212" width="160" height="196" rx="16" fill="none" stroke="#7d8590" stroke-width="1.5" stroke-dasharray="6 6"/>
+<circle cx="840.0" cy="290" r="20" fill="none" stroke="#7d8590" stroke-width="1.5"/>
+<path d="M832.0 290 H848.0 M840.0 282 V298" stroke="#7d8590" stroke-width="2" stroke-linecap="round"/>
+<text x="840.0" y="340" text-anchor="middle" font-size="14" font-weight="700" fill="#a9b1bd">More adapters</text>
+<text x="840.0" y="360" text-anchor="middle" font-size="12" fill="#7d8590">plug into the</text>
+<text x="840.0" y="376" text-anchor="middle" font-size="12" fill="#7d8590">same base</text>
+<text x="480.0" y="446" text-anchor="middle" font-size="13" fill="#7d8590">Install the base once, then add only the adapters you need</text>
+</svg>

@@ -28,35 +28,12 @@ architecture, the training data and recipe, and the full comparison with 13 open
 
 ## One base, many adapters
 
-```mermaid
-%%{init: {"flowchart": {"curve": "basis", "nodeSpacing": 16, "rankSpacing": 48}}}%%
-flowchart TB
-    %% One base, downloaded once. Each family of adapters is a subgraph below it:
-    %% to add an adapter, add a node to its family; to add a family, add a subgraph and one edge.
-    base(["<b>Thelivu base · 752M</b><br/>encoder–decoder · downloaded once"])
-
-    base ==> rewrite
-    base ==> embedding
-
-    subgraph rewrite ["<b>Rewrite</b> · runs on-device in EchoMeBetter"]
-        direction LR
-        professional["Professional"] ~~~ grammar["Grammar"] ~~~ friendly["Friendly"] ~~~ concise["Concise"] ~~~ elaborate["Elaborate"]
-    end
-
-    subgraph embedding ["<b>Embedding</b> · semantic search and RAG"]
-        direction LR
-        embed["Thelivu-750M-Embedding<br/>1,024-dim vectors · late chunking"]
-    end
-
-    classDef core fill:#1f4fd8,stroke:#1a3fae,color:#ffffff,stroke-width:2px
-    classDef adapter fill:#eef2ff,stroke:#7f9cff,color:#14161a
-    class base core
-    class professional,grammar,friendly,concise,elaborate,embed adapter
-    style rewrite fill:#f7f9ff,stroke:#c7d2fe,color:#14161a
-    style embedding fill:#f0fdfa,stroke:#99f6e4,color:#14161a
-```
-
-<p align="center"><sub>Install the base once, then add only the adapters you need. Every adapter plugs into the same frozen weights.</sub></p>
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/adapters-dark.svg">
+    <img src="docs/images/adapters-light.svg" width="860" alt="The Thelivu base model, downloaded once, with its LoRA adapters: five Rewrite styles (Professional, Grammar, Friendly, Concise, Elaborate) and the Thelivu-750M-Embedding adapter, with room for more.">
+  </picture>
+</p>
 
 - **Install the base once, then pick the adapters you need.** EchoMeBetter reads a
   catalogue (`model.json`) that lists the base and the adapters on offer, with each file's size and SHA-256 checksum. The base comes first;
