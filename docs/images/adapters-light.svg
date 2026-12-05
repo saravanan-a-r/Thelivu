@@ -1,45 +1,77 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="470" viewBox="0 0 960 470" font-family="Inter, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-label="The Thelivu base model with its LoRA adapters: five Rewrite styles and the Embedding adapter">
-<defs>
-<linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4f46e5"/><stop offset=".55" stop-color="#7c3aed"/><stop offset="1" stop-color="#0d9488"/></linearGradient>
-<filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="8" stdDeviation="12" flood-color="#1a1340" flood-opacity="0.1"/></filter>
-</defs>
-<rect width="960" height="470" rx="20" fill="#ffffff"/>
-<g filter="url(#sh)"><rect x="290" y="28" width="380" height="104" rx="18" fill="url(#g)"/></g>
-<text x="318" y="58" font-size="11" font-weight="700" letter-spacing="1.6" fill="#ffffff" fill-opacity=".75">BASE MODEL · DOWNLOADED ONCE</text>
-<text x="318" y="92" font-size="28" font-weight="800" fill="#ffffff">Thelivu <tspan font-weight="500" fill-opacity=".85">· 752M</tspan></text>
-<text x="318" y="115" font-size="13" fill="#ffffff" fill-opacity=".8">Encoder–decoder · weights stay frozen</text>
-<path d="M480.0 132 V172" stroke="#c9c6dd" stroke-width="2" fill="none"/>
-<path d="M250.0 172 H840.0" stroke="#c9c6dd" stroke-width="2" fill="none" stroke-linecap="round"/>
-<circle cx="480.0" cy="172" r="4.5" fill="#c9c6dd"/>
-<path d="M250.0 172 V212" stroke="#c9c6dd" stroke-width="2"/>
-<circle cx="250.0" cy="212" r="5" fill="#ffffff" stroke="#7c3aed" stroke-width="2"/>
-<path d="M610.0 172 V212" stroke="#c9c6dd" stroke-width="2"/>
-<circle cx="610.0" cy="212" r="5" fill="#ffffff" stroke="#0d9488" stroke-width="2"/>
-<path d="M840.0 172 V212" stroke="#c9c6dd" stroke-width="2" stroke-dasharray="5 5"/>
-<circle cx="840.0" cy="212" r="5" fill="#ffffff" stroke="#9a97b0" stroke-width="2"/>
-<g filter="url(#sh)"><rect x="40" y="212" width="420" height="196" rx="16" fill="#ffffff" stroke="#e4e4ee"/></g>
-<clipPath id="c-rw"><rect x="40" y="212" width="420" height="196" rx="16"/></clipPath><rect x="40" y="212" width="420" height="5" fill="#7c3aed" clip-path="url(#c-rw)"/>
-<text x="64" y="248" font-size="11" font-weight="700" letter-spacing="1.6" fill="#7c3aed">REWRITE · 5 ADAPTERS</text>
-<text x="64" y="272" font-size="17" font-weight="700" fill="#14122b">Five writing styles</text>
-<text x="64" y="292" font-size="12.5" fill="#5b5876">Run on-device in the EchoMeBetter browser extension</text>
-<rect x="64" y="312" width="124" height="34" rx="17" fill="#f5f0ff" stroke="#ddd0fb"/><circle cx="81" cy="329" r="4" fill="#7c3aed"/><text x="93" y="334" font-size="13.5" font-weight="600" fill="#7c3aed">Professional</text>
-<rect x="198" y="312" width="100" height="34" rx="17" fill="#f5f0ff" stroke="#ddd0fb"/><circle cx="215" cy="329" r="4" fill="#7c3aed"/><text x="227" y="334" font-size="13.5" font-weight="600" fill="#7c3aed">Grammar</text>
-<rect x="308" y="312" width="96" height="34" rx="17" fill="#f5f0ff" stroke="#ddd0fb"/><circle cx="325" cy="329" r="4" fill="#7c3aed"/><text x="337" y="334" font-size="13.5" font-weight="600" fill="#7c3aed">Friendly</text>
-<rect x="64" y="356" width="94" height="34" rx="17" fill="#f5f0ff" stroke="#ddd0fb"/><circle cx="81" cy="373" r="4" fill="#7c3aed"/><text x="93" y="378" font-size="13.5" font-weight="600" fill="#7c3aed">Concise</text>
-<rect x="168" y="356" width="104" height="34" rx="17" fill="#f5f0ff" stroke="#ddd0fb"/><circle cx="185" cy="373" r="4" fill="#7c3aed"/><text x="197" y="378" font-size="13.5" font-weight="600" fill="#7c3aed">Elaborate</text>
-<g filter="url(#sh)"><rect x="480" y="212" width="260" height="196" rx="16" fill="#ffffff" stroke="#e4e4ee"/></g>
-<clipPath id="c-em"><rect x="480" y="212" width="260" height="196" rx="16"/></clipPath><rect x="480" y="212" width="260" height="5" fill="#0d9488" clip-path="url(#c-em)"/>
-<text x="504" y="248" font-size="11" font-weight="700" letter-spacing="1.6" fill="#0d9488">EMBEDDING</text>
-<text x="504" y="272" font-size="17" font-weight="700" fill="#14122b">Semantic search</text>
-<text x="504" y="292" font-size="12.5" fill="#5b5876">Retrieval for RAG</text>
-<rect x="504" y="312" width="212" height="34" rx="17" fill="#ecfdf9" stroke="#b6ece2"/><circle cx="521" cy="329" r="4" fill="#0d9488"/><text x="533" y="334" font-size="12.5" font-weight="600" fill="#0d9488">Thelivu-750M-Embedding</text>
-<text x="504" y="375" font-size="12" fill="#8a87a3">1,024-d · Matryoshka</text>
-<text x="504" y="392" font-size="12" fill="#8a87a3">late chunking · 61 MB</text>
-<rect x="760" y="212" width="160" height="196" rx="16" fill="none" stroke="#9a97b0" stroke-width="1.5" stroke-dasharray="6 6"/>
-<circle cx="840.0" cy="290" r="20" fill="none" stroke="#9a97b0" stroke-width="1.5"/>
-<path d="M832.0 290 H848.0 M840.0 282 V298" stroke="#9a97b0" stroke-width="2" stroke-linecap="round"/>
-<text x="840.0" y="340" text-anchor="middle" font-size="14" font-weight="700" fill="#5b5876">More adapters</text>
-<text x="840.0" y="360" text-anchor="middle" font-size="12" fill="#8a87a3">plug into the</text>
-<text x="840.0" y="376" text-anchor="middle" font-size="12" fill="#8a87a3">same base</text>
-<text x="480.0" y="446" text-anchor="middle" font-size="13" fill="#8a87a3">Install the base once, then add only the adapters you need</text>
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440" font-family="'IBM Plex Mono', 'SFMono-Regular', Menlo, Consolas, 'Liberation Mono', monospace" role="img" aria-label="Patch-bay drawing: the Thelivu base model as one rail with sockets; five Rewrite adapters and the Embedding adapter are plugged in, one socket is free for the next">
+<defs><pattern id="h" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#14161a" stroke-width="1" stroke-opacity=".22"/></pattern></defs>
+<rect width="960" height="440" fill="#ffffff"/>
+<rect x="40" y="40" width="880" height="92" fill="#f3f3f1" stroke="#14161a" stroke-width="1.5"/>
+<rect x="40" y="40" width="10" height="92" fill="url(#h)" stroke="#14161a" stroke-width="1.5"/>
+<text x="68" y="70" font-size="11" letter-spacing="2" fill="#6b717c">BASE MODEL — DOWNLOADED ONCE</text>
+<text x="68" y="100" font-size="24" font-weight="600" fill="#14161a">THELIVU-750M</text>
+<text x="68" y="120" font-size="12" fill="#3b4048">encoder ▸ decoder · 752M · weights frozen</text>
+<circle cx="420" cy="108" r="9" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<circle cx="420" cy="108" r="3.5" fill="#c2410c"/>
+<text x="420" y="88" font-size="9" text-anchor="middle" fill="#6b717c">01</text>
+<line x1="420" y1="108" x2="420" y2="238" stroke="#c2410c" stroke-width="2.5"/>
+<rect x="416" y="230" width="8" height="8" fill="#c2410c"/>
+<rect x="391.0" y="238" width="58" height="118" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<rect x="391.0" y="238" width="58" height="14" fill="#c2410c"/>
+<text transform="translate(424 346) rotate(-90)" font-size="11.5" font-weight="600" fill="#14161a">Professional</text>
+<circle cx="492" cy="108" r="9" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<circle cx="492" cy="108" r="3.5" fill="#c2410c"/>
+<text x="492" y="88" font-size="9" text-anchor="middle" fill="#6b717c">02</text>
+<line x1="492" y1="108" x2="492" y2="238" stroke="#c2410c" stroke-width="2.5"/>
+<rect x="488" y="230" width="8" height="8" fill="#c2410c"/>
+<rect x="463.0" y="238" width="58" height="118" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<rect x="463.0" y="238" width="58" height="14" fill="#c2410c"/>
+<text transform="translate(496 346) rotate(-90)" font-size="11.5" font-weight="600" fill="#14161a">Grammar</text>
+<circle cx="564" cy="108" r="9" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<circle cx="564" cy="108" r="3.5" fill="#c2410c"/>
+<text x="564" y="88" font-size="9" text-anchor="middle" fill="#6b717c">03</text>
+<line x1="564" y1="108" x2="564" y2="238" stroke="#c2410c" stroke-width="2.5"/>
+<rect x="560" y="230" width="8" height="8" fill="#c2410c"/>
+<rect x="535.0" y="238" width="58" height="118" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<rect x="535.0" y="238" width="58" height="14" fill="#c2410c"/>
+<text transform="translate(568 346) rotate(-90)" font-size="11.5" font-weight="600" fill="#14161a">Friendly</text>
+<circle cx="636" cy="108" r="9" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<circle cx="636" cy="108" r="3.5" fill="#c2410c"/>
+<text x="636" y="88" font-size="9" text-anchor="middle" fill="#6b717c">04</text>
+<line x1="636" y1="108" x2="636" y2="238" stroke="#c2410c" stroke-width="2.5"/>
+<rect x="632" y="230" width="8" height="8" fill="#c2410c"/>
+<rect x="607.0" y="238" width="58" height="118" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<rect x="607.0" y="238" width="58" height="14" fill="#c2410c"/>
+<text transform="translate(640 346) rotate(-90)" font-size="11.5" font-weight="600" fill="#14161a">Concise</text>
+<circle cx="708" cy="108" r="9" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<circle cx="708" cy="108" r="3.5" fill="#c2410c"/>
+<text x="708" y="88" font-size="9" text-anchor="middle" fill="#6b717c">05</text>
+<line x1="708" y1="108" x2="708" y2="238" stroke="#c2410c" stroke-width="2.5"/>
+<rect x="704" y="230" width="8" height="8" fill="#c2410c"/>
+<rect x="679.0" y="238" width="58" height="118" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<rect x="679.0" y="238" width="58" height="14" fill="#c2410c"/>
+<text transform="translate(712 346) rotate(-90)" font-size="11.5" font-weight="600" fill="#14161a">Elaborate</text>
+<circle cx="780" cy="108" r="9" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<circle cx="780" cy="108" r="3.5" fill="#0f766e"/>
+<text x="780" y="88" font-size="9" text-anchor="middle" fill="#6b717c">06</text>
+<line x1="780" y1="108" x2="780" y2="238" stroke="#0f766e" stroke-width="2.5"/>
+<rect x="776" y="230" width="8" height="8" fill="#0f766e"/>
+<rect x="751.0" y="238" width="58" height="118" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<rect x="751.0" y="238" width="58" height="14" fill="#0f766e"/>
+<text transform="translate(784 346) rotate(-90)" font-size="11.5" font-weight="600" fill="#14161a">Embedding</text>
+<circle cx="852" cy="108" r="9" fill="#ffffff" stroke="#14161a" stroke-width="1.5"/>
+<circle cx="852" cy="108" r="3.5" fill="#d4d6db"/>
+<text x="852" y="88" font-size="9" text-anchor="middle" fill="#6b717c">07</text>
+<line x1="852" y1="132" x2="852" y2="238" stroke="#6b717c" stroke-width="1.2" stroke-dasharray="2 5"/>
+<rect x="823.0" y="238" width="58" height="118" fill="none" stroke="#6b717c" stroke-width="1.2" stroke-dasharray="4 4"/>
+<text x="852" y="301.0" font-size="10" text-anchor="middle" fill="#6b717c">open</text>
+<path d="M391.0 368 V374 H737.0 V368" fill="none" stroke="#c2410c" stroke-width="1.5"/>
+<text x="391.0" y="394" font-size="11" font-weight="600" letter-spacing="1.5" fill="#c2410c">REWRITE × 5</text>
+<text x="391.0" y="410" font-size="11" fill="#3b4048">on-device in EchoMeBetter</text>
+<path d="M751.0 368 V374 H809.0 V368" fill="none" stroke="#0f766e" stroke-width="1.5"/>
+<text x="751.0" y="394" font-size="11" font-weight="600" letter-spacing="1.5" fill="#0f766e">EMBEDDING</text>
+<text x="751.0" y="410" font-size="11" fill="#3b4048">search · RAG</text>
+<text x="40" y="210" font-size="11" letter-spacing="1.5" fill="#6b717c">HOW TO READ</text>
+<line x1="40" y1="220" x2="290" y2="220" stroke="#d4d6db"/>
+<rect x="40" y="235" width="22" height="10" fill="#f3f3f1" stroke="#14161a"/>
+<text x="74" y="244" font-size="11.5" fill="#3b4048">the base, installed once</text>
+<line x1="40" y1="264" x2="62" y2="264" stroke="#c2410c" stroke-width="2.5"/>
+<text x="74" y="268" font-size="11.5" fill="#3b4048">a LoRA adapter, plugged in</text>
+<rect x="40" y="283" width="22" height="10" fill="none" stroke="#6b717c" stroke-dasharray="3 3"/>
+<text x="74" y="292" font-size="11.5" fill="#3b4048">room for the next adapter</text>
 </svg>
