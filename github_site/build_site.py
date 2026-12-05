@@ -71,6 +71,23 @@ DATA_SECTION = f"""<section id="data">
   <h3>How the data was read</h3>
   <p>Files were read one at a time in a fixed shuffled order, and each file holds a single dataset, so training saw blocks of consecutive steps from one dataset. Lines were shuffled within files. From step 81,000 a separate reader served the cooldown blend, which mixes datasets in every batch, and one batch in five carried a synthetic rewriting task built from the prose datasets. Over the run the model processed <span id="xTok"></span>. No dataset is read more than once.</p>
 </section>"""
+# ---- links under the byline -----------------------------------------------------------------------
+# The model, the code, and one link per adapter report. A new adapter page is one more entry in ADAPTERS.
+LINKS = [
+    ("Model on Hugging Face", "https://huggingface.co/Thelivu/Thelivu-750M"),
+    ("Source code", "https://github.com/saravanan-a-r/Thelivu"),
+]
+ADAPTERS = [
+    ("Embedding adapter", "embedding.html"),
+]
+def _link(label, href):
+    external = href.startswith("http")
+    return f'<a href="{href}"' + (' target="_blank" rel="noopener noreferrer"' if external else '') + f'>{label}</a>'
+LINKS_HTML = ('  <div class="links">\n    ' + "\n    ".join(_link(*l) for l in LINKS)
+              + '\n    <span class="group"><b>Adapters</b>' + "".join(_link(*a) for a in ADAPTERS) + '</span>\n  </div>\n')
+assert body.count('  <div class="abstract">') == 1
+body = body.replace('  <div class="abstract">', LINKS_HTML + '  <div class="abstract">', 1)
+
 _a = body.index('<section id="data">'); _b = body.index('</section>', _a) + len('</section>')
 body = body[:_a] + DATA_SECTION + body[_b:]
 
