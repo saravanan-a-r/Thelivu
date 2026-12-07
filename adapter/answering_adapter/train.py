@@ -211,7 +211,7 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram
             res = greedy_decode(model, enc, emask, max_new_tokens=128, no_repeat_ngram_size=no_repeat_ngram)
         for i, seq in zip(ids, res.sequences):
             outs.append((i, codec.dec(seq)))
-    m = {"answer": 0, "answer_hit": 0, "cite_exact": 0, "cite_any": 0, "cite_wrong_only": 0, "idk_said_on_answerable": 0,
+    m = {"answer": 0, "answer_scored": 0, "answer_hit": 0, "cite_exact": 0, "cite_any": 0, "cite_wrong_only": 0, "idk_said_on_answerable": 0,
          "idk": 0, "idk_hit": 0, "no_cite": 0}
     examples = []
     for i, text in outs:
@@ -223,9 +223,13 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram
             m["idk_hit"] += said_idk and not cites
         else:
             m["answer"] += 1
-            refs = [s["answer"], *s["short_answers"]] if s["answer_kind"] != "yesno" else [s["answer"]]
-            t = " " + _norm(text) + " "
-            m["answer_hit"] += any(" " + _norm(r) + " " in t for r in refs if _norm(r))
+            # answer_hit looks for a short answer inside the output. A free-form answer with no short form (Dolly) is
+            # a whole paragraph no output repeats word for word: it is left out of answer_hit, kept everywhere else.
+            if s["answer_kind"] != "free" or s["short_answers"]:
+                refs = [s["answer"], *s["short_answers"]] if s["answer_kind"] != "yesno" else [s["answer"]]
+                t = " " + _norm(text) + " "
+                m["answer_scored"] += 1
+                m["answer_hit"] += any(" " + _norm(r) + " " in t for r in refs if _norm(r))
             gold = set(s["cited"])
             m["cite_exact"] += cites == gold
             m["cite_any"] += bool(cites & gold)
@@ -235,10 +239,10 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram
         if len(examples) < 40:
             examples.append({"id": s["id"], "q": s["question"], "ref": s["target"], "out": text})
     A, U = max(1, m["answer"]), max(1, m["idk"])
-    metrics = {"eval_loss": nll / max(1, ntok), "answer_hit": m["answer_hit"] / A, "cite_exact": m["cite_exact"] / A,
+    metrics = {"eval_loss": nll / max(1, ntok), "answer_hit": m["answer_hit"] / max(1, m["answer_scored"]), "cite_exact": m["cite_exact"] / A,
                "cite_any_gold": m["cite_any"] / A, "cite_wrong_only": m["cite_wrong_only"] / A, "no_cite": m["no_cite"] / A,
                "false_idk": m["idk_said_on_answerable"] / A, "idk_recall": m["idk_hit"] / U,
-               "n_answer": m["answer"], "n_idk": m["idk"]}
+               "n_answer": m["answer"], "n_answer_scored": m["answer_scored"], "n_idk": m["idk"]}
     model.train()
     return metrics, examples
 

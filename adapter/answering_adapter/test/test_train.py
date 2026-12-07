@@ -111,3 +111,26 @@ def test_a_resume_checkpoint_is_replaced_whole(tmp_path):
     train.save_resume(path, {"step": 2, "queue": [[3, 4]]})
     assert torch.load(path, weights_only=False) == {"step": 2, "queue": [[3, 4]]}
     assert sorted(p.name for p in tmp_path.iterdir()) == ["resume.pt"]
+
+
+@pytest.mark.filterwarnings("ignore:User provided device_type of .cuda.:UserWarning")
+def test_answer_hit_leaves_out_answers_with_no_short_form(codec, monkeypatch):
+    def row(kind, answer_kind, short_answers):
+        s = {**sample(), "id": answer_kind, "kind": kind, "answer": "Ann", "answer_kind": answer_kind,
+             "short_answers": short_answers, "cited": [1]}
+        return codec.source(s), codec.target(s), s
+    rows = [row("answer", "span", []), row("answer", "free", ["Ann"]), row("answer", "free", [])]
+    rows[2][2]["answer"] = "A long paragraph that no output repeats word for word."
+
+    class Model:
+        config = type("Config", (), {"decoder_start_token_id": 0})()
+        def eval(self): pass
+        def train(self): pass
+
+    monkeypatch.setattr(train, "forward_loss", lambda model, b: (torch.tensor(1.0), 1))
+    monkeypatch.setattr(train, "collate", lambda *a: (None,) * 5)
+    monkeypatch.setattr(train, "greedy_decode", lambda *a, **k: type("R", (), {"sequences": [codec.target(r[2]) for r in rows]})())
+    metrics, _ = train.evaluate(Model(), codec, rows, "cpu", max_tokens=10**6)
+    assert metrics["n_answer"] == 3 and metrics["n_answer_scored"] == 2
+    assert metrics["answer_hit"] == 1.0
+    assert metrics["cite_exact"] == 1.0
