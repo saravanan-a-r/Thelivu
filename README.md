@@ -498,6 +498,27 @@ downloads them from the folder named in `chrome_extension/model.source.json`.
 
 ---
 
+## Citation
+
+If you use Thelivu in your work, please cite it. For research use, the
+[license](LICENSE) requires a citation in anything you publish about that
+research.
+
+```bibtex
+@software{thelivu2026,
+  author = {Arjuna Ravi, Saravanan},
+  title  = {Thelivu: A 752M Encoder-Decoder Base Model for LoRA Adapters},
+  year   = {2026},
+  url    = {https://github.com/saravanan-a-r/Thelivu}
+}
+```
+
+Plain text:
+
+> Thelivu (2026) by Saravanan Arjuna Ravi. https://github.com/saravanan-a-r/Thelivu
+
+---
+
 ## Contact
 
 For collaboration or anything else:
