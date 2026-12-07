@@ -7,8 +7,13 @@ Answering adapter: LoRA + learned frame-token embeddings on the frozen Thelivu b
     ... evaluate --adapter runs/main/best [--limit 500]
     ... --samples dataset/samples/pilot     train / evaluate on a folder with train.jsonl + eval.jsonl instead
 Relative --samples, --out and --adapter paths are taken from this folder, wherever the command runs.
+train.sh starts TensorBoard and the run, and continues a stopped run.
 
 Data: dataset/final/train/train.jsonl and dataset/final/evals/evals.jsonl, the cleaned final dataset.
+
+A run with --out writes <out>/train_log.jsonl, <out>/run_config.json, TensorBoard event files in <out>/tensorboard
+(TENSORBOARD_GUIDE below says what each graph is), best/ and final/ adapters and, at the end, best/eval_full.json:
+best/ scored on every eval row. Step 0 is scored before training (the base with the untrained adapter, a no-op).
 
 Encoder input (reserved token ids from the tokenizer, recorded in tokenizer/USED_RESERVED.md):
     <reserved_5>                                   answer mode
@@ -24,12 +29,15 @@ adapter save/load, greedy decoding. Samples longer than the encoder window are d
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import math
 import os
 import random
 import re
+import subprocess
 import sys
+import threading
 import time
 from pathlib import Path
 
@@ -44,6 +52,7 @@ from src.config import AdapterConfig  # noqa: E402
 from src.decoding import greedy_decode  # noqa: E402
 from src.interop import tokenizer_interop  # noqa: E402
 from src.lora import attach_adapter  # noqa: E402
+from src.text_metrics import distinct_n, has_loop, sentence_chrf, words  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 BASE = "/home/admin1/projects/huggingface/Thelivu-750M-release/Thelivu-750M"
@@ -158,14 +167,27 @@ def collate(rows, ids, pad, start, device):
             labels.to(device))
 
 
-def forward_loss(model, b):
+def forward_loss(model, b, stats=None):
+    """Summed target-token NLL and the token count. With a `stats` dict, also fills (without gradient) the tokens
+    predicted exactly ("correct"), the rows whose </s> is predicted where the reference ends ("eos_correct"), and
+    each row's summed NLL and token count ("row_nll", "row_tokens"), in batch order."""
     enc, emask, dec_in, dmask, labels = b
     with torch.autocast("cuda", dtype=torch.bfloat16):
         out = model(encoder_input_ids=enc, decoder_input_ids=dec_in, encoder_attention_mask=emask,
                     decoder_attention_mask=dmask)
     logits = out.logits.float()
-    return F.cross_entropy(logits.reshape(-1, logits.size(-1)), labels.reshape(-1), ignore_index=-100,
-                           reduction="sum"), int((labels != -100).sum())
+    token_nll = F.cross_entropy(logits.reshape(-1, logits.size(-1)), labels.reshape(-1), ignore_index=-100,
+                                reduction="none").view(labels.shape)
+    mask = labels != -100
+    if stats is not None:
+        with torch.no_grad():
+            hit = (logits.argmax(-1) == labels) & mask
+            last = mask.sum(1) - 1                                  # each row's final target token is its </s>
+            stats["correct"] = int(hit.sum())
+            stats["eos_correct"] = int(hit.gather(1, last.clamp(min=0).unsqueeze(1)).sum())
+            stats["row_nll"] = token_nll.detach().sum(1).tolist()
+            stats["row_tokens"] = mask.sum(1).tolist()
+    return token_nll.sum(), int(mask.sum())
 
 
 def build_model(codec, rank, device, adapter_dir=None):
@@ -193,6 +215,23 @@ def _norm(t):
     return " ".join(re.sub(r"[^0-9a-z]+", " ", t.lower()).split())
 
 
+def _token_f1(output, reference):
+    """SQuAD-style token F1 of two texts, citations left out."""
+    out, ref = _norm(CITE.sub(" ", output)).split(), _norm(CITE.sub(" ", reference)).split()
+    if not out or not ref:
+        return float(out == ref)
+    common = sum(min(out.count(w), ref.count(w)) for w in set(out) & set(ref))
+    if not common:
+        return 0.0
+    p, r = common / len(out), common / len(ref)
+    return 2 * p * r / (p + r)
+
+
+def _rate(num, den):
+    """num / den, or None (not logged) when nothing was counted."""
+    return num / den if den else None
+
+
 @torch.no_grad()
 def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram=0):
     """Greedy decoding. no_repeat_ngram is off by default: answers legitimately repeat 3-grams ("FIFA World Cup ...
@@ -201,26 +240,52 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram
     rows = rows[:limit] if limit else rows
     start = model.config.decoder_start_token_id
     nll, ntok = 0.0, 0
+    forced = {"correct": 0, "eos_correct": 0, "row_nll": {}, "row_tokens": {}}
     for ids in batches(rows, max_tokens, random.Random(0), shuffle=False):
-        l, n = forward_loss(model, collate(rows, ids, codec.pad, start, device))
+        stats = {}
+        l, n = forward_loss(model, collate(rows, ids, codec.pad, start, device), stats)
         nll, ntok = nll + float(l), ntok + n
+        forced["correct"] += stats["correct"]
+        forced["eos_correct"] += stats["eos_correct"]
+        forced["row_nll"].update(zip(ids, stats["row_nll"]))
+        forced["row_tokens"].update(zip(ids, stats["row_tokens"]))
     outs = []
     for ids in batches(rows, max_tokens // 2, random.Random(0), shuffle=False):
         enc, emask, *_ = collate(rows, ids, codec.pad, start, device)
         with torch.autocast("cuda", dtype=torch.bfloat16):
             res = greedy_decode(model, enc, emask, max_new_tokens=128, no_repeat_ngram_size=no_repeat_ngram)
-        for i, seq in zip(ids, res.sequences):
-            outs.append((i, codec.dec(seq)))
+        for i, seq, done in zip(ids, res.sequences, res.terminated):
+            outs.append((i, codec.dec(seq), len(seq), bool(done)))
+    metrics, examples = score_outputs(rows, outs, nll, ntok, forced)
+    model.train()
+    return metrics, examples
+
+
+def score_outputs(rows, outs, nll, ntok, forced):
+    """The eval metrics. outs: (row index, decoded output, generated tokens, stopped with </s>) per row; nll / ntok and
+    forced: the teacher-forced pass (see forward_loss). The first eleven keys are the original metrics (best/ is
+    picked from them); every other key is a TensorBoard tag, None when nothing was counted."""
     m = {"answer": 0, "answer_scored": 0, "answer_hit": 0, "cite_exact": 0, "cite_any": 0, "cite_wrong_only": 0, "idk_said_on_answerable": 0,
          "idk": 0, "idk_hit": 0, "no_cite": 0}
     examples = []
-    for i, text in outs:
+    c = {"cites": 0, "cites_gold": 0, "gold": 0, "out_of_range": 0, "said_idk": 0, "said_idk_right": 0, "idk_cited": 0,
+         "loop": 0, "empty": 0, "terminated": 0, "out_tokens": 0, "length_ratio": 0.0, "chrf": 0.0, "f1": 0.0}
+    group = {}                                                   # tag -> [hits, count]
+
+    def count(tag, hit):
+        g = group.setdefault(tag, [0, 0])
+        g[0] += hit
+        g[1] += 1
+
+    for i, text, n_tokens, terminated in outs:
         s = rows[i][2]
         said_idk = bool(IDK_RE.search(text))
         cites = {int(x) for x in CITE.findall(text)}
         if s["kind"] == "idk":
             m["idk"] += 1
             m["idk_hit"] += said_idk and not cites
+            count("idk/recall_removed_gold" if s["id"].endswith("#idk") else "idk/recall_natural", said_idk and not cites)
+            c["idk_cited"] += said_idk and bool(cites)
         else:
             m["answer"] += 1
             # answer_hit looks for a short answer inside the output. A free-form answer with no short form (Dolly) is
@@ -229,13 +294,30 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram
                 refs = [s["answer"], *s["short_answers"]] if s["answer_kind"] != "yesno" else [s["answer"]]
                 t = " " + _norm(text) + " "
                 m["answer_scored"] += 1
-                m["answer_hit"] += any(" " + _norm(r) + " " in t for r in refs if _norm(r))
+                hit = any(" " + _norm(r) + " " in t for r in refs if _norm(r))
+                m["answer_hit"] += hit
+                count(f"answer_hit_by_source/{s['source']}", hit)
+                count(f"answer_hit_by_kind/{s['answer_kind']}", hit)
+                count("answer/hit_with_history" if s["history"] else "answer/hit_without_history", hit)
             gold = set(s["cited"])
             m["cite_exact"] += cites == gold
             m["cite_any"] += bool(cites & gold)
             m["cite_wrong_only"] += bool(cites) and not (cites & gold)
             m["no_cite"] += not cites
             m["idk_said_on_answerable"] += said_idk
+            c["cites"] += len(cites)
+            c["cites_gold"] += len(cites & gold)
+            c["gold"] += len(gold)
+        c["out_of_range"] += any(n < 1 or n > len(s["chunks"]) for n in cites)
+        c["said_idk"] += said_idk
+        c["said_idk_right"] += said_idk and s["kind"] == "idk"
+        c["loop"] += has_loop(text)
+        c["empty"] += not text.strip()
+        c["terminated"] += terminated
+        c["out_tokens"] += n_tokens
+        c["length_ratio"] += len(words(text)) / max(1, len(words(s["target"])))
+        c["chrf"] += sentence_chrf(text, s["target"])
+        c["f1"] += _token_f1(text, s["target"])
         if len(examples) < 40:
             examples.append({"id": s["id"], "q": s["question"], "ref": s["target"], "out": text})
     A, U = max(1, m["answer"]), max(1, m["idk"])
@@ -243,8 +325,212 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram
                "cite_any_gold": m["cite_any"] / A, "cite_wrong_only": m["cite_wrong_only"] / A, "no_cite": m["no_cite"] / A,
                "false_idk": m["idk_said_on_answerable"] / A, "idk_recall": m["idk_hit"] / U,
                "n_answer": m["answer"], "n_answer_scored": m["answer_scored"], "n_idk": m["idk"]}
-    model.train()
+    N = len(outs)
+    precision, recall = _rate(c["cites_gold"], c["cites"]), _rate(c["cites_gold"], c["gold"])
+    metrics.update({
+        "eval/perplexity": math.exp(min(metrics["eval_loss"], 50.0)),
+        "eval/token_accuracy": _rate(forced["correct"], ntok),
+        "eval/eos_accuracy": _rate(forced["eos_correct"], N),
+        "citation/precision": precision, "citation/recall": recall,
+        "citation/f1": 2 * precision * recall / (precision + recall) if precision and recall else None,
+        "citation/out_of_range": _rate(c["out_of_range"], N),
+        "idk/precision": _rate(c["said_idk_right"], c["said_idk"]),
+        "idk/cites_a_chunk": _rate(c["idk_cited"], m["idk"]),
+        "generation/loop_rate": _rate(c["loop"], N), "generation/empty_rate": _rate(c["empty"], N),
+        "generation/terminated_rate": _rate(c["terminated"], N), "generation/output_tokens": _rate(c["out_tokens"], N),
+        "generation/length_ratio": _rate(c["length_ratio"], N), "generation/chrf_reference": _rate(c["chrf"], N),
+        "generation/token_f1_reference": _rate(c["f1"], N),
+        "generation/distinct_2": distinct_n([text for _, text, *_ in outs]) if outs else None,
+    })
+    metrics.update({tag: _rate(h, n) for tag, (h, n) in sorted(group.items())})
+    by = {}                                                      # tag -> [nll, tokens]
+    for i, row_nll in forced["row_nll"].items():
+        s = rows[i][2]
+        for tag in (f"eval_loss_by_kind/{s['kind']}", f"eval_loss_by_source/{s['source']}"):
+            b = by.setdefault(tag, [0.0, 0])
+            b[0] += row_nll
+            b[1] += forced["row_tokens"][i]
+    metrics.update({tag: _rate(v, n) for tag, (v, n) in sorted(by.items())})
     return metrics, examples
+
+
+# ---------------------------------------------------------------- TensorBoard
+# The original metric names (eval.json, the EVAL lines) and their TensorBoard tags.
+EVAL_TAGS = {"eval_loss": "eval/loss", "answer_hit": "answer/hit", "false_idk": "answer/false_idk",
+             "cite_exact": "citation/exact", "cite_any_gold": "citation/any_gold", "cite_wrong_only": "citation/wrong_only",
+             "no_cite": "citation/none", "idk_recall": "idk/recall", "n_answer": "counts/eval_answer",
+             "n_answer_scored": "counts/eval_answer_scored", "n_idk": "counts/eval_idk"}
+
+TENSORBOARD_GUIDE = """\
+**How to read this run.** One step = one optimizer update ({accum} micro-batches of up to {max_tokens} padded source
+tokens). `train/*`, `perf/*`, `progress/*` and `adapter/grad_norm/*` are logged every 10 steps (`train/*` averaged
+over those 10 steps); the eval graphs every {eval_every} steps on the first {eval_limit} eval rows (the eval file is
+shuffled). Step 0 = the base model with the untrained adapter (an exact no-op: LoRA B is zero, frame-token deltas are
+zero), scored before training. The run `final_eval` = best/ scored on all eval rows once training ends, placed at the
+best step: the numbers to report. `gpu/*`: nvidia-smi every 30 s.
+
+| graph | what it is | what to look for |
+|---|---|---|
+| train/loss, train/perplexity | target-token NLL on the training batches (10-step mean) | falls fast, then slowly |
+| train/loss_step | the last step's loss alone (as in train_log.jsonl) | noisy |
+| train/token_accuracy, train/eos_accuracy | next token exactly right; </s> predicted where the reference ends | rise |
+| train_loss_by_kind/*, train_loss_by_source/* | train loss per sample kind (answer, idk) and source dataset | every group falls |
+| train/learning_rate | warmup (5%), then cosine to 10% | sanity check |
+| train/grad_norm, grad_norm_max, clipped_fraction | gradient norm before clipping at 1.0 | a high clipped share for long = lr too high |
+| train/skipped_steps | updates skipped on a non-finite loss or gradient | must stay 0 |
+| eval/loss, eval/perplexity | NLL on the held-out eval rows | tracks train/loss; rising while train falls = overfitting |
+| eval/token_accuracy, eval/eos_accuracy | as for train, on eval rows | rise |
+| eval_loss_by_kind/*, eval_loss_by_source/* | eval loss per kind / source | every group falls |
+| eval/selection_score, best_selection_score | answer/hit + citation/exact + idk/recall - answer/false_idk: **picks best/** | rises |
+| answer/hit | a reference short answer appears in the output (Dolly free-form answers left out) | rises |
+| answer/false_idk | "I don't know" said on an answerable question | low |
+| answer/hit_with_history, hit_without_history | answer/hit for conversational vs single questions | both rise |
+| answer_hit_by_source/*, answer_hit_by_kind/* | answer/hit per dataset and per answer kind (span, yesno, free) | where the adapter is weak |
+| citation/exact, any_gold, wrong_only, none | cited chunks == gold; at least one gold; only wrong ones; no citation | exact up, wrong_only and none down |
+| citation/precision, recall, f1 | cited chunk numbers vs gold chunks, over all answerable rows | rise |
+| citation/out_of_range | output cites a chunk number that does not exist | ~0: invented citations |
+| idk/recall, recall_natural, recall_removed_gold | "I don't know" (without a citation) on unanswerable rows; natural = SQuAD 2.0 / QuAC, removed_gold = answer passages removed | rise |
+| idk/precision | of all "I don't know" outputs, the share on unanswerable rows | high |
+| idk/cites_a_chunk | says "I don't know" yet cites a chunk | low |
+| generation/token_f1_reference, chrf_reference | output vs reference target (token F1 without citations; chrF 0-100) | rise |
+| generation/length_ratio, output_tokens | output words / reference words; generated tokens | ratio near 1 |
+| generation/terminated_rate, loop_rate, empty_rate | stopped with </s> before 128 tokens; a word 3-gram 3+ times; empty | ~1, ~0, 0 |
+| generation/distinct_2 | unique word bigrams over all outputs | a sudden drop = degenerate outputs |
+| adapter/relative_delta/* | adapter change / base weight size, per projection and group | grows smoothly |
+| adapter/grad_norm/* | gradient norm per target group (before clipping) | which layers learn |
+| adapter/token_delta_norm/* | learned change of each frame-token embedding | grows, then settles |
+| progress/* | epoch, step fraction, examples and target tokens seen | -- |
+| perf/seconds_per_step, seconds_per_step_wall | training step time; wall time per step including evals | flat |
+| perf/eta_hours | time left at the wall rate (the final full eval comes on top) | -- |
+| perf/tokens_per_second, examples_per_second, padding_efficiency | throughput; real / padded source tokens | flat |
+| perf/gpu_peak_gb, rss_gb, eval_seconds | peak GPU memory (PyTorch), process RAM, one evaluation's time | GPU below 40 GB |
+| gpu/utilization_percent, memory_used_gb, sm_clock_mhz | nvidia-smi | utilization high |
+| counts/* | rows scored per evaluation | constant |
+
+Text: `run/config` = settings, data (SHA-256), base fingerprint, code version. `samples/eval` = question / reference /
+output at every evaluation.
+"""
+
+
+class Board:
+    """TensorBoard event files of a run; every call is a no-op without a directory. None and non-finite values are
+    left out (a rate with nothing counted)."""
+
+    def __init__(self, log_dir=None, purge_step=None):
+        self.tb = None
+        if log_dir is not None:
+            from torch.utils.tensorboard import SummaryWriter
+            self.tb = SummaryWriter(log_dir=str(log_dir), purge_step=purge_step)
+
+    def scalars(self, step, values):
+        if self.tb is None:
+            return
+        for tag, v in values.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v):
+                self.tb.add_scalar(tag, v, step)
+
+    def text(self, step, tag, body):
+        if self.tb is not None:
+            self.tb.add_text(tag, body, step)
+
+    def histogram(self, step, tag, values):
+        if self.tb is not None and values:
+            self.tb.add_histogram(tag, torch.tensor(values, dtype=torch.float64), step)
+
+    def flush(self):
+        if self.tb is not None:
+            self.tb.flush()
+
+    def close(self):
+        if self.tb is not None:
+            self.tb.close()
+
+
+def eval_scalars(metrics):
+    """An evaluation's metrics under their TensorBoard tags."""
+    return {EVAL_TAGS.get(k, k): v for k, v in metrics.items() if k != "step"}
+
+
+def samples_markdown(examples, n=8):
+    cell = lambda t: str(t).replace("|", "\\|").replace("\n", " ")  # noqa: E731
+    lines = ["| id | question | reference | output |", "|---|---|---|---|"]
+    lines += [f"| {cell(e['id'])} | {cell(e['q'])} | {cell(e['ref'])} | {cell(e['out'])} |" for e in examples[:n]]
+    return "\n".join(lines)
+
+
+def group_grad_norms(adapter):
+    """Pre-clipping gradient norm per target group and of the frame-token delta, with one GPU sync."""
+    groups = {}
+    for name, module in adapter.lora_modules.items():
+        for p in (module.lora_A, module.lora_B):
+            if p.grad is not None:
+                groups.setdefault(adapter.module_groups[name], []).append(p.grad.detach().float().norm())
+    if adapter.token_delta is not None and adapter.token_delta.delta.grad is not None:
+        groups["token_delta"] = [adapter.token_delta.delta.grad.detach().float().norm()]
+    if not groups:
+        return {}
+    names = sorted(groups)
+    norms = torch.stack([torch.linalg.vector_norm(torch.stack(groups[g])) for g in names]).tolist()
+    return {f"adapter/grad_norm/{g}": v for g, v in zip(names, norms)}
+
+
+def adapter_scalars(adapter, token_names):
+    out = {f"adapter/relative_delta/{k}": v for k, v in adapter.relative_delta_norms().items()}
+    out.update({f"adapter/token_delta_norm/{token_names[t]}": v for t, v in adapter.token_delta_norms().items()})
+    return out
+
+
+class GpuTelemetry(threading.Thread):
+    """nvidia-smi every 30 s into the run's TensorBoard, against the current training step. Read-only; a failed
+    sample is skipped."""
+
+    def __init__(self, board, current_step, every=30.0):
+        super().__init__(daemon=True)
+        self.board, self.current_step, self.every = board, current_step, every
+        self.stopped = threading.Event()
+
+    def run(self):
+        while not self.stopped.wait(self.every):
+            try:
+                line = subprocess.run(
+                    ["nvidia-smi", "--query-gpu=utilization.gpu,memory.used,clocks.sm", "--format=csv,noheader,nounits"],
+                    check=True, capture_output=True, text=True, timeout=20).stdout.splitlines()[0]
+                util, mem, clock = (float(x) for x in line.split(","))
+            except (OSError, subprocess.SubprocessError, ValueError, IndexError):
+                continue
+            self.board.scalars(self.current_step(), {"gpu/utilization_percent": util, "gpu/memory_used_gb": mem / 1024,
+                                                     "gpu/sm_clock_mhz": clock})
+
+    def stop(self):
+        self.stopped.set()
+
+
+def file_sha256(path):
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for block in iter(lambda: f.read(1 << 24), b""):
+            h.update(block)
+    return h.hexdigest()
+
+
+def code_version():
+    """The repository commit and whether this file differs from it."""
+    def git(*args):
+        try:
+            return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, timeout=30,
+                                  check=True).stdout.strip()
+        except (OSError, subprocess.SubprocessError):
+            return None
+    changed = git("status", "--porcelain", "--", str(Path(__file__).resolve()))
+    return {"commit": git("rev-parse", "HEAD"), "train_py_modified": bool(changed) if changed is not None else None}
+
+
+def rss_gb():
+    try:
+        with open("/proc/self/status") as f:
+            return next(int(line.split()[1]) for line in f if line.startswith("VmRSS:")) / 2**20
+    except (OSError, StopIteration, ValueError):
+        return None
 
 
 # ---------------------------------------------------------------- training
@@ -283,6 +569,8 @@ def main():
     ap.add_argument("--no-repeat-ngram", type=int, default=0, help="eval decoding: ban repeated n-grams (0 = off)")
     ap.add_argument("--save-every", type=int, default=500, help="steps between resume checkpoints (<out>/resume.pt)")
     ap.add_argument("--resume", action="store_true", help="continue the run in --out from its resume.pt")
+    ap.add_argument("--final-eval-limit", type=int, default=None,
+                    help="rows for the final eval of best/ (default: every eval row; smoke.sh uses a few)")
     a = ap.parse_args()
     if a.resume and (not a.out or a.time_steps):
         ap.error("--resume needs --out and no --time-steps")
@@ -330,7 +618,7 @@ def main():
     resume_file = out / "resume.pt" if out and not a.time_steps else None
     setup = {k: getattr(a, k) for k in RESUME_SETUP} | {"train_file": str(train_file), "train_rows": len(train_rows),
                                                          "total": total}
-    queue, step, best = list(epoch_batches), 0, None
+    queue, step, best, best_step, seen = list(epoch_batches), 0, None, None, {"examples": 0, "target_tokens": 0}
     if a.resume:
         if not resume_file.exists():
             sys.exit(f"--resume: no {resume_file}")
@@ -345,6 +633,7 @@ def main():
         torch.set_rng_state(state["torch_rng"])
         torch.cuda.set_rng_state_all(state["cuda_rng"])
         queue, step, best = state["queue"], state["step"], state["best"]
+        best_step, seen = state.get("best_step"), state.get("seen", seen)
         print(f"RESUMED at step {step} of {total}", flush=True)
     elif resume_file and resume_file.exists():
         sys.exit(f"{out} already holds a run ({resume_file.name}): continue it with --resume, or use another --out")
@@ -352,9 +641,63 @@ def main():
     if a.resume:
         log.write(json.dumps({"resumed_at": step}) + "\n")
         log.flush()
+    # TensorBoard: a resumed run drops the events the stopped run logged after its checkpoint.
+    board = Board(out / "tensorboard" if resume_file else None, purge_step=step + 1 if a.resume else None)
+    token_names = {codec.map[t]: k for k, t in FRAME.items()}
+    if resume_file:
+        config = {"args": vars(a), "setup": setup, "train_file": {"path": str(train_file), "sha256": file_sha256(train_file)},
+                  "eval_file": {"path": str(eval_file), "sha256": file_sha256(eval_file)},
+                  "train_rows": len(train_rows), "train_dropped_over_length": td, "eval_rows": len(eval_rows),
+                  "eval_dropped_over_length": ed, "steps": total, "steps_per_epoch": len(epoch_batches) // a.accum,
+                  "warmup_steps": warm, "adapter_params": adapter.parameter_count(), "base": BASE,
+                  "base_info": info.__dict__, "lora": {"rank": a.rank, "alpha": 8.0, "rslora": True, "dropout": 0.05,
+                                                       "targets": TARGETS, "trainable_tokens": FRAME},
+                  "code": code_version(), "torch": torch.__version__, "gpu": torch.cuda.get_device_name(device),
+                  "started": time.strftime("%Y-%m-%d %H:%M:%S %z"), "resumes": []}
+        config_file = out / "run_config.json"
+        if a.resume and config_file.exists():              # keep the run's own start; record when it was continued
+            saved = json.loads(config_file.read_text())
+            saved["resumes"] = saved.get("resumes", []) + [{"step": step, "time": config["started"], "code": config["code"]}]
+            config = saved
+        config_file.write_text(json.dumps(config, indent=1, default=str))
+        board.text(step, "run/config", "```\n" + json.dumps(config, indent=1, default=str) + "\n```")
+        board.text(step, "guide", TENSORBOARD_GUIDE.format(accum=a.accum, max_tokens=a.max_tokens,
+                                                           eval_every=a.eval_every, eval_limit=a.eval_limit))
+        board.flush()
+    telemetry = GpuTelemetry(board, lambda: step) if resume_file else None
+    if telemetry:
+        telemetry.start()
+    def run_eval(select):
+        """Score the adapter on the eval rows; with select, keep it as best/ when its score is the highest so far."""
+        nonlocal best, best_step
+        t = time.time()
+        metrics, ex = evaluate(model, codec, eval_rows, device, a.max_tokens, a.eval_limit, a.no_repeat_ngram)
+        seconds = time.time() - t
+        metrics["step"] = step
+        print("EVAL", json.dumps(metrics), flush=True)
+        log.write(json.dumps({"eval": metrics} if select else {"eval": metrics, "baseline": True}) + "\n")
+        log.flush()
+        score = metrics["answer_hit"] + metrics["cite_exact"] + metrics["idk_recall"] - metrics["false_idk"]
+        if select and (best is None or score > best):
+            best, best_step = score, step
+            save_adapter(out / "best", adapter, base=info.__dict__, token_map=codec.map,
+                         extra={"step": step, "metrics": metrics, "frame": FRAME})
+            (out / "best" / "eval_examples.json").write_text(json.dumps(ex, indent=1, ensure_ascii=False))
+        board.scalars(step, eval_scalars(metrics) | adapter_scalars(adapter, token_names)
+                      | {"eval/selection_score": score, "eval/best_selection_score": best, "perf/eval_seconds": seconds})
+        board.histogram(step, "eval/output_words", [len(words(e["out"])) for e in ex])
+        board.text(step, "samples/eval", samples_markdown(ex))
+        board.flush()
+
+    if resume_file and not a.resume:
+        run_eval(select=False)                     # step 0: the base with the untrained (no-op) adapter
     t0, step0 = time.time(), step
     torch.cuda.reset_peak_memory_stats()
+    window = {"time": 0.0, "steps": 0, "nll": 0.0, "tokens": 0, "correct": 0, "eos_correct": 0, "rows": 0, "src_real": 0,
+              "src_padded": 0, "gn_max": 0.0, "clipped": 0, "by": {}}
+    skipped = consecutive_skips = 0
     while step < total:
+        t_step = time.time()
         loss_sum, tok_sum, micro = 0.0, 0, []
         for _ in range(a.accum):
             if not queue:
@@ -362,38 +705,80 @@ def main():
             micro.append(queue.pop())
         tokens = sum(sum(len(train_rows[i][1]) for i in ids) for ids in micro)
         for ids in micro:
-            l, n = forward_loss(model, collate(train_rows, ids, codec.pad, start, device))
+            stats = {}
+            l, n = forward_loss(model, collate(train_rows, ids, codec.pad, start, device), stats)
             (l / tokens).backward()
             loss_sum, tok_sum = loss_sum + float(l), tok_sum + n
+            window["correct"] += stats["correct"]
+            window["eos_correct"] += stats["eos_correct"]
+            window["rows"] += len(ids)
+            window["src_real"] += sum(len(train_rows[i][0]) for i in ids)
+            window["src_padded"] += len(ids) * max(len(train_rows[i][0]) for i in ids)
+            for i, row_nll, row_tokens in zip(ids, stats["row_nll"], stats["row_tokens"]):
+                s = train_rows[i][2]
+                for tag in (f"train_loss_by_kind/{s['kind']}", f"train_loss_by_source/{s['source']}"):
+                    b = window["by"].setdefault(tag, [0.0, 0])
+                    b[0] += row_nll
+                    b[1] += row_tokens
+        log_step = (step + 1) % 10 == 0 or a.time_steps
+        group_norms = group_grad_norms(adapter) if log_step and resume_file else {}
         gn = float(torch.nn.utils.clip_grad_norm_(params, 1.0))
-        opt.step()
+        if math.isfinite(gn) and math.isfinite(loss_sum):
+            opt.step()
+            consecutive_skips = 0
+        else:                                      # a non-finite update would poison the adapter: skip it
+            skipped += 1
+            consecutive_skips += 1
+            print(json.dumps({"step": step + 1, "skipped_update": "non-finite loss or gradient", "loss_sum": loss_sum,
+                              "grad_norm": gn}), flush=True)
+            if consecutive_skips >= 10:
+                sys.exit(f"10 updates in a row had a non-finite loss or gradient (step {step + 1}); stopped. "
+                         f"The last resume checkpoint is from before them.")
         sched.step()
         opt.zero_grad(set_to_none=True)
         step += 1
+        seen["examples"] += sum(len(ids) for ids in micro)
+        seen["target_tokens"] += tok_sum
+        window["steps"] += 1
+        window["time"] += time.time() - t_step
+        window["nll"] += loss_sum
+        window["tokens"] += tok_sum
+        window["gn_max"] = max(window["gn_max"], gn) if math.isfinite(gn) else window["gn_max"]
+        window["clipped"] += gn > 1.0
         if step % 10 == 0 or a.time_steps:
+            wall = (time.time() - t0) / (step - step0)
             rec = {"step": step, "loss": loss_sum / tok_sum, "grad_norm": gn, "lr": sched.get_last_lr()[0],
-                   "s_per_step": (time.time() - t0) / (step - step0), "peak_gb": torch.cuda.max_memory_allocated() / 2**30}
+                   "s_per_step": wall, "peak_gb": torch.cuda.max_memory_allocated() / 2**30,
+                   "eta_h": round((total - step) * wall / 3600, 2)}
             print(json.dumps(rec), flush=True)
             if log:
                 log.write(json.dumps(rec) + "\n")
                 log.flush()
+            w = window
+            train_loss = w["nll"] / max(1, w["tokens"])
+            board.scalars(step, {
+                "train/loss": train_loss, "train/perplexity": math.exp(min(train_loss, 50.0)), "train/loss_step": rec["loss"],
+                "train/token_accuracy": w["correct"] / max(1, w["tokens"]), "train/eos_accuracy": w["eos_correct"] / max(1, w["rows"]),
+                "train/learning_rate": rec["lr"], "train/grad_norm": gn, "train/grad_norm_max": w["gn_max"],
+                "train/clipped_fraction": w["clipped"] / w["steps"], "train/skipped_steps": skipped,
+                **{tag: v / max(1, n) for tag, (v, n) in sorted(w["by"].items())}, **group_norms,
+                "progress/epoch": seen["examples"] / len(train_rows), "progress/fraction": step / total,
+                "progress/examples_seen": seen["examples"], "progress/target_tokens_seen": seen["target_tokens"],
+                "perf/seconds_per_step": w["time"] / w["steps"], "perf/seconds_per_step_wall": wall,
+                "perf/eta_hours": rec["eta_h"], "perf/tokens_per_second": w["tokens"] / max(w["time"], 1e-9),
+                "perf/examples_per_second": w["rows"] / max(w["time"], 1e-9),
+                "perf/padding_efficiency": w["src_real"] / max(1, w["src_padded"]), "perf/gpu_peak_gb": rec["peak_gb"],
+                "perf/rss_gb": rss_gb(),
+            })
+            window = {"time": 0.0, "steps": 0, "nll": 0.0, "tokens": 0, "correct": 0, "eos_correct": 0, "rows": 0,
+                      "src_real": 0, "src_padded": 0, "gn_max": 0.0, "clipped": 0, "by": {}}
         if out and (step % a.eval_every == 0 or step == total):
-            metrics, ex = evaluate(model, codec, eval_rows, device, a.max_tokens, a.eval_limit, a.no_repeat_ngram)
-            metrics["step"] = step
-            print("EVAL", json.dumps(metrics), flush=True)
-            log.write(json.dumps({"eval": metrics}) + "\n")
-            log.flush()
-            score = metrics["answer_hit"] + metrics["cite_exact"] + metrics["idk_recall"] - metrics["false_idk"]
-            if best is None or score > best:
-                best = score
-                save_adapter(out / "best", adapter, base=info.__dict__, token_map=codec.map,
-                             extra={"step": step, "metrics": metrics, "frame": FRAME})
-                (out / "best" / "eval_examples.json").write_text(json.dumps(ex, indent=1, ensure_ascii=False))
+            run_eval(select=True)
         if resume_file and (step % a.save_every == 0 or step == total):
-            save_resume(resume_file, {"step": step, "best": best, "setup": setup, "adapter": adapter.state_dict(),
-                                      "opt": opt.state_dict(), "sched": sched.state_dict(), "rng": rng.getstate(),
-                                      "queue": queue, "torch_rng": torch.get_rng_state(),
-                                      "cuda_rng": torch.cuda.get_rng_state_all()})
+            save_resume(resume_file, {"step": step, "best": best, "best_step": best_step, "seen": seen, "setup": setup,
+                                      "adapter": adapter.state_dict(), "opt": opt.state_dict(),
+                                      "sched": sched.state_dict(), "rng": rng.getstate(), "queue": queue,
+                                      "torch_rng": torch.get_rng_state(), "cuda_rng": torch.cuda.get_rng_state_all()})
             print(f"RESUME CHECKPOINT step {step}", flush=True)
     if a.time_steps:
         print(f"TIMING {a.time_steps} steps: {(time.time() - t0) / (step - step0):.2f} s/step, "
@@ -401,6 +786,25 @@ def main():
         return
     save_adapter(out / "final", adapter, base=info.__dict__, token_map=codec.map,
                  extra={"step": step, "frame": FRAME})
+    # The numbers to report: best/ on every eval row (the periodic evals score the first eval_limit rows).
+    from safetensors.torch import load_file
+    adapter.load_state_dict(load_file(str(out / "best" / "adapter.safetensors")))
+    t = time.time()
+    metrics, ex = evaluate(model, codec, eval_rows, device, a.max_tokens, a.final_eval_limit, a.no_repeat_ngram)
+    metrics["step"] = best_step
+    (out / "best" / "eval_full.json").write_text(json.dumps({"metrics": metrics, "no_repeat_ngram": a.no_repeat_ngram,
+                                                             "examples": ex}, indent=1, ensure_ascii=False))
+    print("FULL EVAL best", json.dumps(metrics), flush=True)
+    log.write(json.dumps({"full_eval_best": metrics}) + "\n")
+    log.flush()
+    final_board = Board(out / "tensorboard" / "final_eval")
+    final_board.scalars(best_step if best_step is not None else step,
+                        eval_scalars(metrics) | {"perf/eval_seconds": time.time() - t})
+    final_board.text(best_step if best_step is not None else step, "samples/eval", samples_markdown(ex))
+    final_board.close()
+    if telemetry:
+        telemetry.stop()
+    board.close()
     print("TRAIN DONE", flush=True)
 
 

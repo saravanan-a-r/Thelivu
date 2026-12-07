@@ -117,7 +117,7 @@ def test_a_resume_checkpoint_is_replaced_whole(tmp_path):
 def test_answer_hit_leaves_out_answers_with_no_short_form(codec, monkeypatch):
     def row(kind, answer_kind, short_answers):
         s = {**sample(), "id": answer_kind, "kind": kind, "answer": "Ann", "answer_kind": answer_kind,
-             "short_answers": short_answers, "cited": [1]}
+             "short_answers": short_answers, "cited": [1], "source": "dolly15k"}
         return codec.source(s), codec.target(s), s
     rows = [row("answer", "span", []), row("answer", "free", ["Ann"]), row("answer", "free", [])]
     rows[2][2]["answer"] = "A long paragraph that no output repeats word for word."
@@ -127,10 +127,120 @@ def test_answer_hit_leaves_out_answers_with_no_short_form(codec, monkeypatch):
         def eval(self): pass
         def train(self): pass
 
-    monkeypatch.setattr(train, "forward_loss", lambda model, b: (torch.tensor(1.0), 1))
+    def forward_loss(model, b, stats=None):
+        stats.update(correct=1, eos_correct=1, row_nll=[1.0] * len(rows), row_tokens=[1] * len(rows))
+        return torch.tensor(1.0), 1
+
+    monkeypatch.setattr(train, "forward_loss", forward_loss)
     monkeypatch.setattr(train, "collate", lambda *a: (None,) * 5)
-    monkeypatch.setattr(train, "greedy_decode", lambda *a, **k: type("R", (), {"sequences": [codec.target(r[2]) for r in rows]})())
+    monkeypatch.setattr(train, "greedy_decode", lambda *a, **k: type("R", (), {"sequences": [codec.target(r[2]) for r in rows],
+                                                                              "terminated": [True] * len(rows)})())
     metrics, _ = train.evaluate(Model(), codec, rows, "cpu", max_tokens=10**6)
     assert metrics["n_answer"] == 3 and metrics["n_answer_scored"] == 2
     assert metrics["answer_hit"] == 1.0
     assert metrics["cite_exact"] == 1.0
+
+
+def scored_row(kind, cited, target, source="squad_v2", answer="Ann", answer_kind="span", history=(), id_="x"):
+    s = {**sample(history), "id": id_, "kind": kind, "cited": cited, "target": target, "source": source,
+         "answer": answer, "answer_kind": answer_kind, "short_answers": []}
+    return [], [], s
+
+
+def score(rows, outputs):
+    forced = {"correct": 6, "eos_correct": 2, "row_nll": {i: 2.0 * (i + 1) for i in range(len(rows))},
+              "row_tokens": {i: 2 for i in range(len(rows))}}
+    outs = [(i, text, 5, True) for i, text in enumerate(outputs)]
+    return train.score_outputs(rows, outs, nll=sum(forced["row_nll"].values()), ntok=2 * len(rows), forced=forced)[0]
+
+
+def test_the_original_metrics_keep_their_definitions():
+    rows = [scored_row("answer", [1], "Ann wrote it [1]."), scored_row("answer", [2], "Ann [2]."),
+            scored_row("idk", [], "I don't know.", id_="y#idk")]
+    m = score(rows, ["Ann wrote it [1].", "It was Ann [1].", "I don't know."])
+    assert m["answer_hit"] == 1.0 and m["cite_exact"] == 0.5 and m["cite_wrong_only"] == 0.5
+    assert m["idk_recall"] == 1.0 and m["false_idk"] == 0.0 and m["no_cite"] == 0.0
+    assert (m["n_answer"], m["n_answer_scored"], m["n_idk"]) == (2, 2, 1)
+    assert m["eval_loss"] == 12.0 / 6
+
+
+def test_citation_precision_recall_and_invented_chunk_numbers():
+    rows = [scored_row("answer", [1, 2], "Ann [1][2]."), scored_row("answer", [1], "Ann [1].")]
+    m = score(rows, ["Ann [1][3].", "Ann [2][9]."])        # the sample has 2 chunks: [3] and [9] do not exist
+    assert m["citation/precision"] == 1 / 4 and m["citation/recall"] == 1 / 3
+    assert m["citation/f1"] == 2 * (1 / 4) * (1 / 3) / (1 / 4 + 1 / 3)
+    assert m["citation/out_of_range"] == 1.0
+
+
+def test_idk_metrics_split_by_how_the_sample_became_unanswerable():
+    rows = [scored_row("idk", [], "I don't know.", id_="a"), scored_row("idk", [], "I don't know.", id_="b#idk"),
+            scored_row("answer", [1], "Ann [1].")]
+    m = score(rows, ["I don't know.", "Ann [1].", "I don't know [1]."])
+    assert m["idk/recall_natural"] == 1.0 and m["idk/recall_removed_gold"] == 0.0
+    assert m["idk/precision"] == 0.5                         # two outputs said it, one of them on an answerable row
+    assert m["false_idk"] == 1.0
+
+
+def test_groups_and_generation_metrics():
+    rows = [scored_row("answer", [1], "Ann wrote it [1].", source="quac", history=[{"role": "user", "text": "Hi"}]),
+            scored_row("answer", [1], "Bo wrote it [1].", source="boolq", answer="Bo", answer_kind="yesno")]
+    m = score(rows, ["Ann wrote it [1].", "no no no no no no no no no"])
+    assert m["answer_hit_by_source/quac"] == 1.0 and m["answer_hit_by_source/boolq"] == 0.0
+    assert m["answer_hit_by_kind/span"] == 1.0 and m["answer_hit_by_kind/yesno"] == 0.0
+    assert m["answer/hit_with_history"] == 1.0 and m["answer/hit_without_history"] == 0.0
+    assert m["generation/loop_rate"] == 0.5 and m["generation/terminated_rate"] == 1.0
+    assert m["generation/token_f1_reference"] == 0.5          # 1.0 for the copy, 0.0 for the loop
+    assert m["eval_loss_by_source/quac"] == 1.0 and m["eval_loss_by_source/boolq"] == 2.0
+    assert m["eval_loss_by_kind/answer"] == 6.0 / 4
+    assert m["eval/token_accuracy"] == 6 / 4 and m["eval/eos_accuracy"] == 1.0
+
+
+def test_a_rate_with_nothing_counted_is_not_logged(tmp_path):
+    rows = [scored_row("answer", [1], "Ann [1].")]
+    m = score(rows, ["Ann [1]."])
+    assert m["idk/precision"] is None and m["idk/cites_a_chunk"] is None      # no IDK output, no IDK row
+    board = train.Board(tmp_path)
+    board.scalars(1, {"a": None, "b": float("nan"), "c": 1.0, "d": True})
+    board.close()
+    from tensorboard.backend.event_processing.event_accumulator import EventAccumulator
+    events = EventAccumulator(str(tmp_path))
+    events.Reload()
+    assert events.Tags()["scalars"] == ["c"]
+
+
+def test_every_original_metric_has_a_tensorboard_tag():
+    rows = [scored_row("answer", [1], "Ann [1].")]
+    tags = train.eval_scalars(score(rows, ["Ann [1]."]) | {"step": 3})
+    assert "step" not in tags
+    assert {"eval/loss", "answer/hit", "citation/exact", "idk/recall", "answer/false_idk"} <= set(tags)
+    assert all("/" in t for t in tags)
+
+
+def test_token_f1_ignores_citations_and_case():
+    assert train._token_f1("Ann wrote it [1].", "ann WROTE it [2]") == 1.0
+    assert train._token_f1("", "") == 1.0 and train._token_f1("x", "") == 0.0
+    assert train._token_f1("a b", "a c") == 0.5
+
+
+@pytest.mark.filterwarnings("ignore:User provided device_type of .cuda.:UserWarning")
+def test_forward_loss_stats_match_the_loss(codec):
+    class Out:
+        def __init__(self, logits): self.logits = logits
+
+    class Model:
+        def __call__(self, **k):
+            logits = torch.full((2, 3, 5), -10.0)
+            logits[0, 0, 4] = logits[0, 1, 2] = logits[0, 2, 1] = 10.0   # row 0: 4 2 1 = its labels
+            logits[1, 0, 3] = logits[1, 1, 0] = 10.0                      # row 1: 3 0, label 1 at the end: missed
+            return Out(logits)
+
+    labels = torch.tensor([[4, 2, 1], [3, 1, -100]])
+    b = (None, None, None, labels != -100, labels)
+    stats = {}
+    loss, n = train.forward_loss(Model(), b, stats)
+    reference = torch.nn.functional.cross_entropy(Model()().logits.reshape(-1, 5), labels.reshape(-1),
+                                                  ignore_index=-100, reduction="sum")
+    assert n == 5 and torch.allclose(loss, reference)
+    assert stats["correct"] == 4 and stats["eos_correct"] == 1
+    assert stats["row_tokens"] == [3, 2]
+    assert abs(sum(stats["row_nll"]) - float(reference)) < 1e-4
