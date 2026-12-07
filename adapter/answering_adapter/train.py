@@ -1,9 +1,13 @@
 """
 Answering adapter: LoRA + learned frame-token embeddings on the frozen Thelivu base.
 
-    /root/venv/bin/python -I adapter/answering_adapter/train.py --samples dataset/samples/pilot --out runs/pilot
+    /root/venv/bin/python -I adapter/answering_adapter/train.py --out runs/main
     ... --time-steps 30        timing run: 30 optimizer steps, prints s/step and peak memory, saves nothing
-    ... evaluate --adapter runs/pilot/final --samples dataset/samples/pilot [--limit 500]
+    ... evaluate --adapter runs/main/best [--limit 500]
+    ... --samples dataset/samples/pilot     train / evaluate on a folder with train.jsonl + eval.jsonl instead
+Relative --samples, --out and --adapter paths are taken from this folder, wherever the command runs.
+
+Data: dataset/final/train/train.jsonl and dataset/final/evals/evals.jsonl, the cleaned final dataset.
 
 Encoder input (reserved token ids from the tokenizer, recorded in tokenizer/USED_RESERVED.md):
     <reserved_5>                                   answer mode
@@ -40,11 +44,13 @@ from src.interop import tokenizer_interop  # noqa: E402
 from src.lora import attach_adapter  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-BASE = "/home/admin1/projects/Thelivu-750M-release/Thelivu-750M"
+BASE = "/home/admin1/projects/huggingface/Thelivu-750M-release/Thelivu-750M"
 TOKENIZER = ROOT / "tokenizer/training/output"
 FRAME = {"mode": "<reserved_5>", "q_open": "<reserved_6>", "q_close": "<reserved_7>", "c_open": "<reserved_8>",
          "c_close": "<reserved_9>", "h_open": "<reserved_10>", "h_close": "<reserved_11>"}
 MAX_SOURCE, MAX_TARGET = 2048, 256
+TRAIN_FILE = HERE / "dataset/final/train/train.jsonl"
+EVAL_FILE = HERE / "dataset/final/evals/evals.jsonl"
 TARGETS = {g: ("q_proj", "k_proj", "v_proj", "o_proj") for g in
            ("encoder_self_attention", "decoder_self_attention", "decoder_cross_attention")}
 TARGETS.update({g: ("gate_proj", "up_proj", "down_proj") for g in ("encoder_ffn", "decoder_ffn")})
@@ -85,17 +91,30 @@ class Codec:
         return self.enc(s["target"]) + [self.eos]
 
 
+def resolve(path):
+    """A relative command-line path is taken from this folder, not from the working directory."""
+    path = Path(path)
+    return path if path.is_absolute() else HERE / path
+
+
 def load_samples(path, codec, limit=None):
+    """With a limit, a fixed random subset: the final train file is grouped by category, so its first lines are all
+    one kind of sample."""
     rows, dropped = [], 0
-    for line in open(path, encoding="utf-8"):
-        s = json.loads(line)
-        src, tgt = codec.source(s), codec.target(s)
-        if len(src) > MAX_SOURCE or len(tgt) > MAX_TARGET:
-            dropped += 1
-            continue
-        rows.append((src, tgt, s))
-        if limit and len(rows) >= limit:
-            break
+    with open(path, encoding="utf-8") as f:
+        lines = f
+        if limit:
+            lines = f.readlines()
+            random.Random(0).shuffle(lines)
+        for line in lines:
+            s = json.loads(line)
+            src, tgt = codec.source(s), codec.target(s)
+            if len(src) > MAX_SOURCE or len(tgt) > MAX_TARGET:
+                dropped += 1
+                continue
+            rows.append((src, tgt, s))
+            if limit and len(rows) >= limit:
+                break
     return rows, dropped
 
 
@@ -224,33 +243,39 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", nargs="?", default="train", choices=["train", "evaluate"])
-    ap.add_argument("--samples", required=True)
+    ap.add_argument("--samples", default=None, help="folder with train.jsonl + eval.jsonl; default: dataset/final")
     ap.add_argument("--out", default=None)
     ap.add_argument("--adapter", default=None)
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--epochs", type=float, default=1.0)
-    ap.add_argument("--max-tokens", type=int, default=16384, help="padded source tokens per micro-batch")
-    ap.add_argument("--accum", type=int, default=2)
+    ap.add_argument("--max-tokens", type=int, default=8192, help="padded source tokens per micro-batch")
+    ap.add_argument("--accum", type=int, default=4)
     ap.add_argument("--eval-every", type=int, default=300)
     ap.add_argument("--eval-limit", type=int, default=500)
     ap.add_argument("--time-steps", type=int, default=0)
     ap.add_argument("--checkpointing", action="store_true")
     ap.add_argument("--limit", type=int, default=None)
     a = ap.parse_args()
+    if a.mode == "evaluate" and not a.adapter:
+        ap.error("evaluate needs --adapter")
+    adapter_dir = resolve(a.adapter) if a.adapter else None
     torch.manual_seed(0)
     device = torch.device("cuda")
     codec = Codec()
-    samples = Path(a.samples) if Path(a.samples).is_absolute() else HERE / a.samples
-    eval_rows, ed = load_samples(samples / "eval.jsonl", codec)
-    model, adapter, info = build_model(codec, a.rank, device, a.adapter if a.mode == "evaluate" else None)
+    train_file, eval_file = TRAIN_FILE, EVAL_FILE
+    if a.samples:
+        samples = resolve(a.samples)
+        train_file, eval_file = samples / "train.jsonl", samples / "eval.jsonl"
+    eval_rows, ed = load_samples(eval_file, codec)
+    model, adapter, info = build_model(codec, a.rank, device, adapter_dir if a.mode == "evaluate" else None)
     if a.mode == "evaluate":
         metrics, ex = evaluate(model, codec, eval_rows, device, a.max_tokens, a.limit)
         print(json.dumps(metrics, indent=1))
-        out = Path(a.adapter) / "eval.json"
+        out = adapter_dir / "eval.json"
         out.write_text(json.dumps({"metrics": metrics, "examples": ex}, indent=1, ensure_ascii=False))
         return
-    train_rows, td = load_samples(samples / "train.jsonl", codec, a.limit)
+    train_rows, td = load_samples(train_file, codec, a.limit)
     print(f"train {len(train_rows)} (dropped {td} over length), eval {len(eval_rows)} (dropped {ed}); "
           f"adapter params {adapter.parameter_count():,}", flush=True)
     if a.checkpointing:
@@ -267,7 +292,7 @@ def main():
     sched = torch.optim.lr_scheduler.LambdaLR(
         opt, lambda s: min(1.0, (s + 1) / warm) * (0.1 + 0.9 * 0.5 * (1 + math.cos(math.pi * min(1.0, s / total)))))
     start = model.config.decoder_start_token_id
-    out = HERE / a.out if a.out else None
+    out = resolve(a.out) if a.out else None
     if out:
         out.mkdir(parents=True, exist_ok=True)
     log = open(out / "train_log.jsonl", "a") if out else None

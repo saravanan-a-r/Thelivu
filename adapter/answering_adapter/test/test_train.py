@@ -9,6 +9,7 @@ silently skips data or runs out of memory.
 
 from __future__ import annotations
 
+import json
 import random
 
 import pytest
@@ -74,3 +75,24 @@ def test_collate_shifts_the_target_into_the_decoder_input():
     assert labels.tolist() == [[4, 5, 1], [6, 1, -100]]
     assert torch.equal(dec_mask, labels != -100)
     assert enc_mask.tolist() == [[True, True, True], [True, False, False]]
+
+
+def test_a_limit_takes_a_random_subset_not_the_first_lines(codec, tmp_path):
+    # The final train file is grouped by category: the first lines are all one kind.
+    path = tmp_path / "train.jsonl"
+    with open(path, "w") as f:
+        for kind in ("answer", "idk"):
+            for n in range(50):
+                f.write(json.dumps({**sample(), "kind": kind, "id": f"{kind}{n}"}) + "\n")
+    rows, dropped = train.load_samples(path, codec, limit=20)
+    assert len(rows) == 20 and dropped == 0
+    assert len({s["id"] for _, _, s in rows}) == 20
+    assert {s["kind"] for _, _, s in rows} == {"answer", "idk"}
+    assert [s["id"] for _, _, s in rows] == [s["id"] for _, _, s in train.load_samples(path, codec, limit=20)[0]]
+    everything, _ = train.load_samples(path, codec)
+    assert [s["id"] for _, _, s in everything] == [f"{k}{n}" for k in ("answer", "idk") for n in range(50)]
+
+
+def test_relative_paths_are_taken_from_the_adapter_folder(tmp_path):
+    assert train.resolve("runs/main/best") == train.HERE / "runs/main/best"
+    assert train.resolve(tmp_path) == tmp_path
