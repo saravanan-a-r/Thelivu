@@ -3,6 +3,7 @@ Answering adapter: LoRA + learned frame-token embeddings on the frozen Thelivu b
 
     /root/venv/bin/python -I adapter/answering_adapter/train.py --out runs/main
     ... --time-steps 30        timing run: 30 optimizer steps, prints s/step and peak memory, saves nothing
+    ... --resume               continue a stopped run from runs/main/resume.pt (same settings)
     ... evaluate --adapter runs/main/best [--limit 500]
     ... --samples dataset/samples/pilot     train / evaluate on a folder with train.jsonl + eval.jsonl instead
 Relative --samples, --out and --adapter paths are taken from this folder, wherever the command runs.
@@ -25,6 +26,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import random
 import re
 import sys
@@ -242,6 +244,22 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram
 
 
 # ---------------------------------------------------------------- training
+# The settings a resumed run must share with the run it continues: anything else would silently change the training.
+RESUME_SETUP = ("rank", "lr", "epochs", "max_tokens", "accum", "limit", "eval_limit", "no_repeat_ngram")
+
+
+def save_resume(path, state):
+    """Written to a temporary file and renamed, so a crash while saving keeps the previous checkpoint."""
+    tmp = path.with_name(path.name + ".tmp")
+    torch.save(state, tmp)
+    os.replace(tmp, path)
+
+
+def check_resume_setup(saved, current):
+    """The settings that differ between the saved run and this one, as {name: (saved, now)}."""
+    return {k: (saved.get(k), v) for k, v in current.items() if saved.get(k) != v}
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", nargs="?", default="train", choices=["train", "evaluate"])
@@ -259,7 +277,13 @@ def main():
     ap.add_argument("--checkpointing", action="store_true")
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--no-repeat-ngram", type=int, default=0, help="eval decoding: ban repeated n-grams (0 = off)")
+    ap.add_argument("--save-every", type=int, default=500, help="steps between resume checkpoints (<out>/resume.pt)")
+    ap.add_argument("--resume", action="store_true", help="continue the run in --out from its resume.pt")
     a = ap.parse_args()
+    if a.resume and (not a.out or a.time_steps):
+        ap.error("--resume needs --out and no --time-steps")
+    if a.save_every < 1:
+        ap.error("--save-every must be at least 1")
     if a.mode == "evaluate" and not a.adapter:
         ap.error("evaluate needs --adapter")
     adapter_dir = resolve(a.adapter) if a.adapter else None
@@ -299,8 +323,32 @@ def main():
     out = resolve(a.out) if a.out else None
     if out:
         out.mkdir(parents=True, exist_ok=True)
+    resume_file = out / "resume.pt" if out and not a.time_steps else None
+    setup = {k: getattr(a, k) for k in RESUME_SETUP} | {"train_file": str(train_file), "train_rows": len(train_rows),
+                                                         "total": total}
+    queue, step, best = list(epoch_batches), 0, None
+    if a.resume:
+        if not resume_file.exists():
+            sys.exit(f"--resume: no {resume_file}")
+        state = torch.load(resume_file, map_location="cpu", weights_only=False)
+        diff = check_resume_setup(state["setup"], setup)
+        if diff:
+            sys.exit(f"--resume: settings differ from the saved run (saved, now): {diff}")
+        adapter.load_state_dict(state["adapter"])
+        opt.load_state_dict(state["opt"])
+        sched.load_state_dict(state["sched"])
+        rng.setstate(state["rng"])
+        torch.set_rng_state(state["torch_rng"])
+        torch.cuda.set_rng_state_all(state["cuda_rng"])
+        queue, step, best = state["queue"], state["step"], state["best"]
+        print(f"RESUMED at step {step} of {total}", flush=True)
+    elif resume_file and resume_file.exists():
+        sys.exit(f"{out} already holds a run ({resume_file.name}): continue it with --resume, or use another --out")
     log = open(out / "train_log.jsonl", "a") if out else None
-    queue, step, t0, best = list(epoch_batches), 0, time.time(), None
+    if a.resume:
+        log.write(json.dumps({"resumed_at": step}) + "\n")
+        log.flush()
+    t0, step0 = time.time(), step
     torch.cuda.reset_peak_memory_stats()
     while step < total:
         loss_sum, tok_sum, micro = 0.0, 0, []
@@ -320,7 +368,7 @@ def main():
         step += 1
         if step % 10 == 0 or a.time_steps:
             rec = {"step": step, "loss": loss_sum / tok_sum, "grad_norm": gn, "lr": sched.get_last_lr()[0],
-                   "s_per_step": (time.time() - t0) / step, "peak_gb": torch.cuda.max_memory_allocated() / 2**30}
+                   "s_per_step": (time.time() - t0) / (step - step0), "peak_gb": torch.cuda.max_memory_allocated() / 2**30}
             print(json.dumps(rec), flush=True)
             if log:
                 log.write(json.dumps(rec) + "\n")
@@ -337,8 +385,14 @@ def main():
                 save_adapter(out / "best", adapter, base=info.__dict__, token_map=codec.map,
                              extra={"step": step, "metrics": metrics, "frame": FRAME})
                 (out / "best" / "eval_examples.json").write_text(json.dumps(ex, indent=1, ensure_ascii=False))
+        if resume_file and (step % a.save_every == 0 or step == total):
+            save_resume(resume_file, {"step": step, "best": best, "setup": setup, "adapter": adapter.state_dict(),
+                                      "opt": opt.state_dict(), "sched": sched.state_dict(), "rng": rng.getstate(),
+                                      "queue": queue, "torch_rng": torch.get_rng_state(),
+                                      "cuda_rng": torch.cuda.get_rng_state_all()})
+            print(f"RESUME CHECKPOINT step {step}", flush=True)
     if a.time_steps:
-        print(f"TIMING {a.time_steps} steps: {(time.time() - t0) / step:.2f} s/step, "
+        print(f"TIMING {a.time_steps} steps: {(time.time() - t0) / (step - step0):.2f} s/step, "
               f"{len(epoch_batches) // a.accum} steps per epoch, peak {torch.cuda.max_memory_allocated() / 2**30:.1f} GB")
         return
     save_adapter(out / "final", adapter, base=info.__dict__, token_map=codec.map,

@@ -96,3 +96,18 @@ def test_a_limit_takes_a_random_subset_not_the_first_lines(codec, tmp_path):
 def test_relative_paths_are_taken_from_the_adapter_folder(tmp_path):
     assert train.resolve("runs/main/best") == train.HERE / "runs/main/best"
     assert train.resolve(tmp_path) == tmp_path
+
+
+def test_a_resume_names_every_setting_that_changed():
+    saved = {"lr": 2e-4, "accum": 4, "train_rows": 100}
+    assert train.check_resume_setup(saved, dict(saved)) == {}
+    assert train.check_resume_setup(saved, {**saved, "accum": 2}) == {"accum": (4, 2)}
+    assert train.check_resume_setup(saved, {**saved, "limit": 400}) == {"limit": (None, 400)}
+
+
+def test_a_resume_checkpoint_is_replaced_whole(tmp_path):
+    path = tmp_path / "resume.pt"
+    train.save_resume(path, {"step": 1})
+    train.save_resume(path, {"step": 2, "queue": [[3, 4]]})
+    assert torch.load(path, weights_only=False) == {"step": 2, "queue": [[3, 4]]}
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["resume.pt"]
