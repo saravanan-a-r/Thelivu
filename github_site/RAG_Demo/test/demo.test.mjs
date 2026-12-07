@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
-import { graphOf, loraParameters, readSafetensors, writeAdapter } from '../js/lib/adapter.js';
+import { answeringInputs, graphOf, loraParameters, neutralParameters, readSafetensors, writeAdapter } from '../js/lib/adapter.js';
 import { meanPool, readCatalogue, search } from '../js/lib/catalogue.js';
 import { answerInput, escapeText, unescapeText } from '../js/lib/prompt.js';
 import { Tokenizer } from '../js/lib/tokenizer.js';
@@ -17,7 +17,7 @@ test('the committed catalogue is complete and its vectors are unit length', () =
     const vector = catalogue.vectors.subarray(i * 1024, (i + 1) * 1024);
     assert.ok(Math.abs(Math.hypot(...vector) - 1) < 1e-4);
   }
-  for (const item of catalogue.quiz) assert.equal(item.options.length, 3);
+  assert.ok(catalogue.examples.length > 0);
 });
 
 test('a chunk is its own nearest neighbour', () => {
@@ -64,4 +64,22 @@ test('adapter weights go to the graph that holds them, transposed and scaled', (
   const { encoder, decoder } = loraParameters(readSafetensors(bytes), 3);
   assert.deepEqual([encoder[0].dims, [...encoder[0].data], decoder.length], [[1, 2], [3, 6], 0]);
   assert.equal(new TextDecoder().decode(writeAdapter(encoder).subarray(4, 8)), 'TORT');
+});
+
+test('the GPU stand-ins are non-empty zeros for exactly the inputs an adapter leaves out', () => {
+  const inputs = answeringInputs(24, 1024);
+  assert.equal(inputs.length, 2 + 24 * 4); // the 98 inputs the embedding adapter does not set
+  const given = [{ name: 'decoder.layers.0.cross_attn.k_proj.lora_A', dims: [1024, 32], data: new Float32Array(0) }];
+  const fill = neutralParameters(given, inputs);
+  assert.equal(fill.length, 97);
+  assert.ok(!fill.some((p) => p.name === given[0].name));
+  const byName = Object.fromEntries(fill.map((p) => [p.name, p]));
+  assert.deepEqual(byName['token_delta.ids'].dims, [1]);
+  assert.equal(byName['token_delta.ids'].data[0], -1n); // an id that never occurs
+  assert.deepEqual(byName['token_delta.values'].dims, [1, 1024]);
+  assert.deepEqual(byName['decoder.layers.0.cross_attn.k_proj.lora_B'].dims, [1, 1024]);
+  assert.deepEqual(byName['decoder.layers.5.cross_attn.v_proj.lora_A'].dims, [1024, 1]);
+  const values = fill.filter((p) => p.name !== 'token_delta.ids');
+  assert.ok(values.every((p) => p.data.length > 0 && p.data.every((v) => v === 0)));
+  assert.equal(new TextDecoder().decode(writeAdapter(fill).subarray(4, 8)), 'TORT');
 });

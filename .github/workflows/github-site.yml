@@ -34,11 +34,14 @@ jobs:
           cp -r github_site/RAG_Demo/index.html github_site/RAG_Demo/style.css github_site/RAG_Demo/sw.js github_site/RAG_Demo/js github_site/RAG_Demo/data _site/RAG_Demo/
           npm pack onnxruntime-web@1.31.1 --silent
           mkdir ort && tar -xzf onnxruntime-web-1.31.1.tgz -C ort
-          cp ort/package/dist/{ort.wasm.min.mjs,ort-wasm-simd-threaded.mjs,ort-wasm-simd-threaded.wasm} _site/RAG_Demo/vendor/ort/
+          cp ort/package/dist/{ort.wasm.min.mjs,ort-wasm-simd-threaded.mjs,ort-wasm-simd-threaded.wasm,ort.webgpu.min.mjs,ort-wasm-simd-threaded.asyncify.mjs,ort-wasm-simd-threaded.asyncify.wasm} _site/RAG_Demo/vendor/ort/
           cd _site/RAG_Demo/vendor/ort && sha256sum -c <<'SUMS'
           c21d9c326d453a4a61398270c804d5979e118540597cb0c07f7b3d64e6098234  ort.wasm.min.mjs
           30ed0b5cd1182ede931fea448afb567d4dc705ec957af09f108a2be5f770dac3  ort-wasm-simd-threaded.mjs
           4b884c203b0fa48d057be3332c65513ff85aa3c5bddd6946acc0fab7ecda001d  ort-wasm-simd-threaded.wasm
+          329cd956772397a1aedd668e911195d39afefb182f6fc14aafa4f08ac8d8f379  ort.webgpu.min.mjs
+          59cf781530e1a16df2a291d78798e3ec1152467edaec402d6f9599d85047c302  ort-wasm-simd-threaded.asyncify.mjs
+          ca319e9539cd0f1e291cf56074760121eaf39650f5dbf84b6e52c07f4b2944ec  ort-wasm-simd-threaded.asyncify.wasm
           SUMS
       - name: Check the Add to Chrome links
         run: |

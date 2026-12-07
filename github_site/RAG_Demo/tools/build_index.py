@@ -45,16 +45,6 @@ HIDDEN_TENSOR = "rms_norm__3493"  # the encoder's final hidden state in the publ
 PDF_SHA256 = "572f43ca39"  # first digits of the Winter '27 guide this was written for
 PDF_URL = "https://resources.docs.salesforce.com/264/latest/en-us/sfdc/pdf/smb_sales_impl_guide.pdf"
 
-# "While you wait" game: (question, words that mark the passage holding the answer).
-QUIZ = [
-    ("How many users can I add in one go?", "add up to 10 users at a time"),
-    ("Why does my report only show 2,000 rows?", "only the first 2,000 records are displayed"),
-    ("Which setting controls what data a person can see?", "Roles determine what data users can see"),
-    ("I have far too many rows for the wizard. What now?", "you may need to use the Data Loader"),
-    ("Can I get rid of a standard field we never use?", "You can’t delete standard fields, but you can hide them"),
-    ("How do my teammates get to see my dashboard?", "share the folder where you saved it"),
-    ("How do I find out who changed a record?", "who made the change"),
-]
 # Example questions offered under the question box, with the words that answer them.
 EXAMPLES = [
     ("How do I add multiple users?", "Click Add Multiple Users"),
@@ -230,18 +220,6 @@ def overlap(a: int, b: int, x: int, y: int) -> int:
     return max(0, min(b, y) - max(a, x))
 
 
-def snippet(text: str, marker: str | None, size: int = 190) -> str:
-    flat = " ".join(text.split())
-    at = flat.find(marker) if marker else 0
-    start = max(0, at - 60) if at > 0 else 0
-    if start:
-        start = flat.index(" ", start) + 1
-    piece = flat[start : start + size]
-    if start + size < len(flat):
-        piece = piece.rsplit(" ", 1)[0] + "…"
-    return ("…" if start else "") + piece
-
-
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[1])
     parser.add_argument("--pdf", type=Path, required=True)
@@ -275,27 +253,6 @@ def main() -> None:
         scores = vectors @ embedder.embed("query: " + question, 64)
         return np.argsort(-scores), scores
 
-    headings = {names[-1] for _, _, names, _ in sections}
-
-    def without_headings(text: str) -> str:
-        return "\n".join(line for line in text.split("\n") if line not in headings)
-
-    quiz = []
-    rng = np.random.default_rng(7)
-    for question, marker in QUIZ:
-        order, scores = ranking(question)
-        right = next(int(i) for i in order if holds(int(i), marker))
-        # Two wrong passages the model itself found tempting.
-        wrong = [int(i) for i in order if not holds(int(i), marker)][:2]
-        options = [int(i) for i in rng.permutation([right, *wrong])]
-        quiz.append({
-            "question": question,
-            # Without the heading lines, which would give the answer away.
-            "options": [snippet(without_headings(chunks[i]["text"]), marker if i == right else None) for i in options],
-            "answer": options.index(right),
-            "model": int(np.argmax([scores[i] for i in options])),
-        })
-
     for question, marker in EXAMPLES:
         order, _ = ranking(question)
         if not any(holds(int(i), marker) for i in order[:5]):
@@ -309,7 +266,6 @@ def main() -> None:
         "chunkTokens": CHUNK_TOKENS,
         "chunks": chunks,
         "outline": outline,
-        "quiz": quiz,
         "examples": [question for question, _ in EXAMPLES],
     }
     encoded = json.dumps(header, ensure_ascii=False, separators=(",", ":")).encode()

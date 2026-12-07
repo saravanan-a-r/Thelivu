@@ -58,6 +58,38 @@ export function loraParameters(tensors, scale, tokenDelta = null) {
   return graphs;
 }
 
+/**
+ * Zero-valued, non-empty stand-ins for the graph's adapter inputs that `parameters` leaves
+ * out. Their defaults in the graph have zero size, which WebGPU cannot bind; these add
+ * exactly nothing: a rank-1 LoRA of zeros, and one embedding delta for the id -1, which
+ * never occurs. `inputs` = [{ name, shape }].
+ */
+export function neutralParameters(parameters, inputs, hidden = 1024) {
+  const have = new Set(parameters.map((p) => p.name));
+  const size = (value) => (Number.isInteger(value) && value > 0 ? value : hidden);
+  const out = [];
+  for (const { name, shape = [] } of inputs) {
+    if (have.has(name)) continue;
+    if (name === 'token_delta.ids') out.push({ name, dims: [1], type: INT64, data: BigInt64Array.of(-1n) });
+    else if (name === 'token_delta.values') out.push({ name, dims: [1, size(shape[1])], type: FLOAT, data: new Float32Array(size(shape[1])) });
+    else if (name.endsWith('.lora_A')) out.push({ name, dims: [size(shape[0]), 1], type: FLOAT, data: new Float32Array(size(shape[0])) });
+    else if (name.endsWith('.lora_B')) out.push({ name, dims: [1, size(shape[1])], type: FLOAT, data: new Float32Array(size(shape[1])) });
+  }
+  return out;
+}
+
+/** The encoder graph's adapter inputs that only the answering adapter sets. */
+export function answeringInputs(layers, hidden) {
+  const inputs = [{ name: 'token_delta.ids', shape: [0] }, { name: 'token_delta.values', shape: [0, hidden] }];
+  for (let i = 0; i < layers; i++) {
+    for (const kind of ['k', 'v']) {
+      const name = `decoder.layers.${i}.cross_attn.${kind}_proj`;
+      inputs.push({ name: `${name}.lora_A`, shape: [hidden, 0] }, { name: `${name}.lora_B`, shape: [0, hidden] });
+    }
+  }
+  return inputs;
+}
+
 const align = (value, to) => Math.ceil(value / to) * to;
 
 /**

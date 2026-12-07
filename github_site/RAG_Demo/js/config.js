@@ -21,6 +21,7 @@ export const CONFIG = {
     adapter: { path: 'adapter.safetensors', bytes: 60592448, sha256: 'b6193ad72a54b2cf37d385b7b10a9a87e65b19cae39cf76f34fcfe005817ab85' },
     scale: 8 / Math.sqrt(32), // rsLoRA: alpha / sqrt(rank)
     queryPrefix: 'query: ',
+    passagePrefix: 'passage: ', // used by the GPU self-test, as in tools/build_index.py
     maxQueryTokens: 64,
   },
 
@@ -44,26 +45,61 @@ export const modelUrl = (source, file) => `https://huggingface.co/${source.repo}
 const here = (path) => new URL(path, import.meta.url).href;
 export const CATALOGUE_URL = here('../data/catalogue.trag');
 export const RUNTIME_DIR = here('../vendor/ort/');
-// The version in the address keeps an older cached engine from being used after an upgrade
-// (the same version the Pages workflow downloads).
-export const RUNTIME_WASM = { url: here('../vendor/ort/ort-wasm-simd-threaded.wasm?v=1.31.1'), bytes: 14_848_852 };
+// Two builds of ONNX Runtime Web 1.31.1 (the version the Pages workflow downloads): one with
+// WebGPU, which can also run on the CPU, and a smaller one for the CPU only. The version in
+// the wasm address keeps an older cached engine from being used after an upgrade.
+export const ENGINES = {
+  webgpu: { module: here('../vendor/ort/ort.webgpu.min.mjs'), wasm: 'ort-wasm-simd-threaded.asyncify.wasm', bytes: 28_747_738 },
+  cpu: { module: here('../vendor/ort/ort.wasm.min.mjs'), wasm: 'ort-wasm-simd-threaded.wasm', bytes: 14_848_852 },
+};
 export const CACHE_NAME = 'thelivu-rag-demo-v1';
 
-/** Every file of one visit, in download order. */
-export function downloadList(config = CONFIG) {
+const page = (source) => `https://huggingface.co/${source.repo}`;
+
+/**
+ * Every file of one visit, in download order. `startup` files load with the page, the rest
+ * when the visitor starts the model. `fresh` files are small and fetched each time, so a
+ * rebuilt index is never served stale from the browser cache. `group` is the row of the
+ * download table a file belongs to.
+ */
+export function downloadList(config = CONFIG, engine = 'cpu') {
   const { base, embedding, answering } = config;
+  const model = (key, group, source, file) => ({ key, group, url: modelUrl(source, file), ...file });
+  const runtime = ENGINES[engine];
   const list = [
-    { key: 'runtime', label: 'The engine', detail: 'ONNX Runtime Web', url: RUNTIME_WASM.url, bytes: RUNTIME_WASM.bytes, approximate: true }, // its checksum is verified by the Pages workflow
-    { key: 'tokenizer', label: 'The dictionary', detail: 'tokenizer', url: modelUrl(base, base.tokenizer), ...base.tokenizer },
-    { key: 'adapter', label: 'The librarian’s training', detail: 'embedding adapter', url: modelUrl(embedding, embedding.adapter), ...embedding.adapter },
-    { key: 'encoder', label: 'The brain, reading half', detail: 'Thelivu-750M encoder', url: modelUrl(base, base.encoder), ...base.encoder },
+    { key: 'catalogue', label: 'Vector index', url: CATALOGUE_URL, bytes: 457_264, approximate: true, fresh: true, startup: true },
+    {
+      key: 'runtime', label: `Inference engine (${engine === 'webgpu' ? 'WebGPU' : 'CPU'})`, startup: true,
+      url: here(`../vendor/ort/${runtime.wasm}?v=1.31.1`),
+      bytes: runtime.bytes, approximate: true, // its checksum is verified by the Pages workflow
+    },
+    model('tokenizer', 'base', base, base.tokenizer),
+    model('encoder', 'base', base, base.encoder),
+  ];
+  if (answering) list.push(model('decoder', 'base', base, base.decoder));
+  list.push(model('adapter', 'embedding', embedding, embedding.adapter));
+  if (answering) list.push(model('answerConfig', 'answering', answering, answering.config), model('answerAdapter', 'answering', answering, answering.adapter));
+  return list;
+}
+
+/** The rows of the download table: the base model and the adapters. */
+export function downloadGroups(config = CONFIG) {
+  const { base, embedding, answering } = config;
+  const groups = [
+    {
+      key: 'base', label: 'Base model', detail: base.repo, page: page(base),
+      purpose: answering
+        ? 'Thelivu-750M, 8-bit, with its tokenizer. Reads the question and writes the answer.'
+        : 'Thelivu-750M, 8-bit encoder with its tokenizer. Reads your question and produces its vector.',
+    },
+    { key: 'embedding', label: 'Embedding adapter', detail: embedding.repo, page: page(embedding), purpose: 'LoRA weights that teach the base model to match questions with passages.' },
   ];
   if (answering) {
-    list.push(
-      { key: 'decoder', label: 'The brain, writing half', detail: 'Thelivu-750M decoder', url: modelUrl(base, base.decoder), ...base.decoder },
-      { key: 'answerConfig', label: 'Writing instructions', detail: 'answering settings', url: modelUrl(answering, answering.config), ...answering.config },
-      { key: 'answerAdapter', label: 'Writing lessons', detail: 'answering adapter', url: modelUrl(answering, answering.adapter), ...answering.adapter },
-    );
+    groups.push({ key: 'answering', label: 'Answering adapter', detail: answering.repo, page: page(answering), purpose: 'LoRA weights that teach the model to answer from passages and cite them.' });
   }
-  return list;
+  const list = downloadList(config);
+  return groups.map((group) => {
+    const files = list.filter((file) => file.group === group.key);
+    return { ...group, keys: files.map((file) => file.key), bytes: files.reduce((sum, file) => sum + file.bytes, 0) };
+  });
 }

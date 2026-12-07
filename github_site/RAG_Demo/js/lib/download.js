@@ -38,9 +38,9 @@ async function readBody(response, expected, exact, onProgress) {
   return target;
 }
 
-/** `file` = { url, bytes, sha256?, approximate? }. Resolves to the file's bytes. */
+/** `file` = { url, bytes, sha256?, approximate?, fresh? }. Resolves to the file's bytes. */
 export async function download(file, cacheName, onProgress) {
-  const cache = await openCache(cacheName);
+  const cache = file.fresh ? null : await openCache(cacheName);
   const exact = !file.approximate;
   const saved = await cache?.match(file.url);
   if (saved) {
