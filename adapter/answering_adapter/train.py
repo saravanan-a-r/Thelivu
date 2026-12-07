@@ -192,7 +192,9 @@ def _norm(t):
 
 
 @torch.no_grad()
-def evaluate(model, codec, rows, device, max_tokens, limit=None):
+def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram=0):
+    """Greedy decoding. no_repeat_ngram is off by default: answers legitimately repeat 3-grams ("FIFA World Cup ...
+    FIFA World Cup", "[2] ... [2]"), and a ban would stop the model reproducing its own references."""
     model.eval()
     rows = rows[:limit] if limit else rows
     start = model.config.decoder_start_token_id
@@ -204,7 +206,7 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None):
     for ids in batches(rows, max_tokens // 2, random.Random(0), shuffle=False):
         enc, emask, *_ = collate(rows, ids, codec.pad, start, device)
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            res = greedy_decode(model, enc, emask, max_new_tokens=128, no_repeat_ngram_size=3)
+            res = greedy_decode(model, enc, emask, max_new_tokens=128, no_repeat_ngram_size=no_repeat_ngram)
         for i, seq in zip(ids, res.sequences):
             outs.append((i, codec.dec(seq)))
     m = {"answer": 0, "answer_hit": 0, "cite_exact": 0, "cite_any": 0, "cite_wrong_only": 0, "idk_said_on_answerable": 0,
@@ -256,6 +258,7 @@ def main():
     ap.add_argument("--time-steps", type=int, default=0)
     ap.add_argument("--checkpointing", action="store_true")
     ap.add_argument("--limit", type=int, default=None)
+    ap.add_argument("--no-repeat-ngram", type=int, default=0, help="eval decoding: ban repeated n-grams (0 = off)")
     a = ap.parse_args()
     if a.mode == "evaluate" and not a.adapter:
         ap.error("evaluate needs --adapter")
@@ -270,10 +273,11 @@ def main():
     eval_rows, ed = load_samples(eval_file, codec)
     model, adapter, info = build_model(codec, a.rank, device, adapter_dir if a.mode == "evaluate" else None)
     if a.mode == "evaluate":
-        metrics, ex = evaluate(model, codec, eval_rows, device, a.max_tokens, a.limit)
+        metrics, ex = evaluate(model, codec, eval_rows, device, a.max_tokens, a.limit, a.no_repeat_ngram)
         print(json.dumps(metrics, indent=1))
         out = adapter_dir / "eval.json"
-        out.write_text(json.dumps({"metrics": metrics, "examples": ex}, indent=1, ensure_ascii=False))
+        out.write_text(json.dumps({"metrics": metrics, "no_repeat_ngram": a.no_repeat_ngram, "examples": ex}, indent=1,
+                                  ensure_ascii=False))
         return
     train_rows, td = load_samples(train_file, codec, a.limit)
     print(f"train {len(train_rows)} (dropped {td} over length), eval {len(eval_rows)} (dropped {ed}); "
@@ -322,7 +326,7 @@ def main():
                 log.write(json.dumps(rec) + "\n")
                 log.flush()
         if out and (step % a.eval_every == 0 or step == total):
-            metrics, ex = evaluate(model, codec, eval_rows, device, a.max_tokens, a.eval_limit)
+            metrics, ex = evaluate(model, codec, eval_rows, device, a.max_tokens, a.eval_limit, a.no_repeat_ngram)
             metrics["step"] = step
             print("EVAL", json.dumps(metrics), flush=True)
             log.write(json.dumps({"eval": metrics}) + "\n")
