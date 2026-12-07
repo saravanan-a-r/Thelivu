@@ -23,6 +23,9 @@ beforeEach(() => {
   jest.useFakeTimers();
 });
 afterEach(() => {
+  // Let go, as a mouse always does: a completed hold listens until its release.
+  window.dispatchEvent(pointer('pointerup'));
+  jest.runOnlyPendingTimers();
   stop();
   jest.useRealTimers();
 });

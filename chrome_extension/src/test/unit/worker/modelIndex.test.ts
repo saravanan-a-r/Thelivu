@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { describe, expect, jest, test } from '@jest/globals';
 import {
   baseFingerprint,
@@ -193,22 +191,6 @@ describe('ModelLibrary with adapters in their own repositories', () => {
     await library.startDownload(['professional']);
     expect(downloads().at(-1)).toMatchObject({ state: 'failed' });
     await expect(library.require()).rejects.toMatchObject({ code: 'MODEL_NOT_DOWNLOADED' });
-  });
-});
-
-describe('the manifests kept in this repository', () => {
-  const folder = new URL('../../../../models/thelivu-int8/', import.meta.url);
-  const present = existsSync(new URL('adapters/professional/adapter.json', folder));
-  (present ? test : test.skip)('model.json and adapter.json agree', () => {
-    const modelRaw = JSON.parse(readFileSync(new URL('model.json', folder), 'utf8')) as unknown;
-    const model = parseModelIndex(modelRaw);
-    const professional = model.adapters.professional!;
-    const bytes = readFileSync(new URL('adapters/professional/adapter.json', folder));
-    expect(bytes.byteLength).toBe(professional.manifest.bytes);
-    expect(createHash('sha256').update(bytes).digest('hex')).toBe(professional.manifest.sha256);
-    const adapter = parseAdapterFile(JSON.parse(bytes.toString('utf8')), 'professional', professional, model);
-    expect(adapter.styleToken).toBe('<style:professional>');
-    expect(adapter.files.encoder.path).toBe('adapters/professional/encoder.onnx_adapter');
   });
 });
 

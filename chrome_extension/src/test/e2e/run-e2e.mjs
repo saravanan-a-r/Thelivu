@@ -549,12 +549,14 @@ try {
   await usage.selectOption('balanced');
   await popup.getByRole('button', { name: 'Back' }).click();
 
-  // A second rewrite runs on the already-loaded model.
-  await welcome.evaluate(() => {
+  // A second rewrite runs on the already-loaded model, from the original text: what the steps above leave in the
+  // box depends on whether there is a GPU, and Grammar has nothing to do on an already rewritten one.
+  await welcome.evaluate((original) => {
     const box = document.querySelector('#playground');
+    box.value = original;
     box.focus();
     box.setSelectionRange(0, box.value.length);
-  });
+  }, ORIGINAL);
   const second = Date.now();
   await startJob('e2e-2', 'grammar');
   await replaceWithEnter('Grammar');

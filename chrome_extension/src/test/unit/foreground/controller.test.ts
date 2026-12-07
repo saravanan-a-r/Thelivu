@@ -6,7 +6,7 @@
  * Replace or Discard first), plus every way it can go differently (busy,
  * nothing selected, Esc, the extension going away, text edited meanwhile).
  */
-import { beforeAll, beforeEach, describe, expect, jest, test } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, describe, expect, jest, test } from '@jest/globals';
 import { ForegroundController, TOAST_MS, type JobPortLike } from '../../../foreground/controller';
 import { leaveHeldSelection } from '../../../foreground/heldSelection';
 import { captureTarget } from '../../../foreground/target/capture';
@@ -16,6 +16,15 @@ import type { JobEvent, JobRequest, WokeFromRest } from '../../../shared/message
 import { installContentEditableSupport } from '../../helpers/dom';
 
 beforeAll(installContentEditableSupport);
+
+/**
+ * A page has one controller; the tests make many on one window. Each ends what it left open (a job, the
+ * style menu, a rewrite waiting for a decision), so its keys do not answer in the next test.
+ */
+const finish: (() => void)[] = [];
+afterEach(() => {
+  for (const end of finish.splice(0)) end();
+});
 
 function setup() {
   document.body.innerHTML = '<textarea></textarea>';
@@ -39,6 +48,11 @@ function setup() {
   const requestRewrite = jest.fn();
   const clock = { time: 0 };
   const controller = new ForegroundController({ doc: document, win: window, connect: () => port, overlay: () => store, writeClipboard, openSettings, openLicense: () => undefined, requestRewrite, now: () => clock.time });
+  finish.push(() => {
+    controller.cancel();
+    controller.closeMenu();
+    store.getSnapshot().review?.discard();
+  });
   const emit = (event: JobEvent) => deliver(event);
   return { clock, textarea, sent, port, store, controller, emit, dropConnection: () => dropConnection(), writeClipboard, openSettings, requestRewrite };
 }
