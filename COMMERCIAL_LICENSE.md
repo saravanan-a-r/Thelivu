@@ -6,8 +6,8 @@ only through the official EchoMeBetter browser extension, under the
 [Thelivu License](LICENSE).
 
 Anything beyond that needs a separate written agreement signed by the
-copyright holder, Saravanan A R. This page explains what is available and how
-to ask.
+copyright holder, Saravanan Arjuna Ravi. This page explains what is available
+and how to ask.
 
 ## When you need a commercial agreement
 
@@ -46,7 +46,7 @@ Every agreement is negotiated case by case. Options include:
 
 ## How to ask
 
-Email Saravanan A R at sararavi.ar@gmail.com, or reach out through GitHub:
+Email Saravanan Arjuna Ravi at sararavi.ar@gmail.com, or reach out through GitHub:
 [https://github.com/saravanan-a-r](https://github.com/saravanan-a-r)
 
 To speed things up, please include:

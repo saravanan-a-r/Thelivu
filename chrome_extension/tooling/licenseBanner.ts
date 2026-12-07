@@ -8,7 +8,7 @@ import { LICENSE_DATE, LICENSE_NAME, LICENSE_VERSION } from '../src/shared/licen
  * the license changes, its version and date change in src/shared/license.ts.
  */
 export const LICENSE_BANNER = `EchoMeBetter, powered by the Thelivu model
-Copyright (c) 2026 Saravanan A R. All rights reserved.
+Copyright (c) 2026 Saravanan Arjuna Ravi. All rights reserved.
 https://github.com/saravanan-a-r/Thelivu
 
 Licensed under the ${LICENSE_NAME}, Version ${LICENSE_VERSION} (Personal and Research

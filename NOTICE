@@ -1,5 +1,5 @@
 Thelivu
-Copyright (c) 2026 Saravanan A R. All rights reserved.
+Copyright (c) 2026 Saravanan Arjuna Ravi. All rights reserved.
 https://github.com/saravanan-a-r/Thelivu
 
 Thelivu is a base model for LoRA adapters. The EchoMeBetter browser
@@ -30,13 +30,13 @@ Use one of these forms, or an equivalent one with the same information:
 
 Plain text:
 
-    Thelivu (2026) by Saravanan A R.
+    Thelivu (2026) by Saravanan Arjuna Ravi.
     https://github.com/saravanan-a-r/Thelivu
 
 Academic / BibTeX citation:
 
     @software{thelivu2026,
-      author = {Saravanan A R},
+      author = {Arjuna Ravi, Saravanan},
       title  = {Thelivu: A 752M Encoder-Decoder Base Model for LoRA Adapters},
       year   = {2026},
       url    = {https://github.com/saravanan-a-r/Thelivu}

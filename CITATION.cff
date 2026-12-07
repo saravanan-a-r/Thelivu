@@ -6,10 +6,10 @@ type: software
 title: "Thelivu: A 752M Encoder-Decoder Base Model for LoRA Adapters"
 authors:
   - given-names: "Saravanan"
-    family-names: "A R"
+    family-names: "Arjuna Ravi"
 repository-code: "https://github.com/saravanan-a-r/Thelivu"
 url: "https://github.com/saravanan-a-r/Thelivu"
-license: LicenseRef-Thelivu-1.0
+license-url: "https://github.com/saravanan-a-r/Thelivu/blob/main/LICENSE"
 keywords:
   - base-model
   - lora

@@ -2,7 +2,7 @@ Thelivu License
 Version 1.0 (Personal and Research Use)
 Version Date: October 28, 2026
 
-Copyright (c) 2026 Saravanan A R. All rights reserved.
+Copyright (c) 2026 Saravanan Arjuna Ravi. All rights reserved.
 https://github.com/saravanan-a-r/Thelivu
 
 This license covers the Thelivu model, the EchoMeBetter browser extension
@@ -48,8 +48,8 @@ sections below control if anything here seems different)
 
 In this license:
 
-2.1 "Licensor" means Saravanan A R, and any person to whom Saravanan A R
-    assigns the rights in the Materials.
+2.1 "Licensor" means Saravanan Arjuna Ravi, and any person to whom
+    Saravanan Arjuna Ravi assigns the rights in the Materials.
 
 2.2 "Materials" means everything the Licensor makes available under this
     license, in any form, including: the Model; the EchoMeBetter browser
@@ -152,13 +152,13 @@ In this license:
     slides, and talks) cites this project in a reasonably prominent place,
     using this citation or an equivalent one with the same information:
 
-      Thelivu (2026) by Saravanan A R.
+      Thelivu (2026) by Saravanan Arjuna Ravi.
       https://github.com/saravanan-a-r/Thelivu
 
     BibTeX:
 
       @software{thelivu2026,
-        author = {Saravanan A R},
+        author = {Arjuna Ravi, Saravanan},
         title  = {Thelivu: A 752M Encoder-Decoder Base Model for LoRA Adapters},
         year   = {2026},
         url    = {https://github.com/saravanan-a-r/Thelivu}
