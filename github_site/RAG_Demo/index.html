@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The Zero-Budget Reference Desk | Thelivu RAG demo</title>
+<meta name="description" content="Ask questions about a Salesforce guide. Search and model run entirely in your browser: no server, no API, nothing leaves your computer.">
+<meta name="theme-color" content="#14302a">
+<link rel="icon" href="../favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script type="module" src="js/app.js"></script>
+</head>
+<body>
+
+<header class="masthead">
+  <a class="brand" href="../">Thelivu</a>
+  <span class="plate">Reference Desk</span>
+  <span class="local" title="Your question is processed on this computer">● runs on your computer</span>
+</header>
+
+<main>
+  <noscript><p class="notice">This demo runs a model in your browser, so it needs JavaScript.</p></noscript>
+
+  <!-- 1. Welcome -->
+  <section id="welcome" class="screen welcome" hidden>
+    <div class="pitch">
+      <p class="kicker">A retrieval demo with no back room</p>
+      <h1>The Zero-Budget<br>Reference Desk</h1>
+      <p class="lead">Ask a question about Salesforce’s <em>Get Started with Sales Cloud</em> guide.
+        A small librarian pulls the right pages for you, using a model that runs entirely inside this tab.</p>
+      <button id="start" class="brass big" type="button">Open the desk</button>
+      <p id="size-note" class="fine"></p>
+      <p id="device-warning" class="fine warn" hidden></p>
+    </div>
+
+    <aside class="receipt" aria-label="Our server budget">
+      <p class="receipt-title">SERVER BUDGET</p>
+      <dl>
+        <div><dt>GPU cluster</dt><dd>$0.00</dd></div>
+        <div><dt>Cloud API calls</dt><dd>$0.00</dd></div>
+        <div><dt>Vector database</dt><dd>$0.00</dd></div>
+        <div><dt>DevOps team</dt><dd>$0.00</dd></div>
+        <div><dt>Your computer</dt><dd>hired</dd></div>
+        <div class="total"><dt>TOTAL</dt><dd>$0.00</dd></div>
+      </dl>
+      <p>We couldn’t afford a server, so <strong>you are the server now</strong>.
+        The position is unpaid. On the bright side, your questions never leave your desk.</p>
+      <p class="stamp">APPROVED<br>(barely)</p>
+    </aside>
+  </section>
+
+  <!-- 2. Downloading -->
+  <section id="loading" class="screen loading" hidden>
+    <div class="delivery">
+      <h2 id="loading-title">The books are on their way</h2>
+      <div class="shelf" id="shelf" aria-hidden="true"></div>
+      <div class="overall">
+        <progress id="overall" max="1" value="0" aria-label="Total download progress"></progress>
+        <p><strong id="percent">0%</strong> <span id="rate"></span></p>
+      </div>
+      <p id="mood" class="mood" aria-live="polite"></p>
+      <ul id="files" class="files"></ul>
+      <p class="fine">Downloaded once, then kept by your browser. Your next visit starts in seconds.</p>
+      <div id="load-error" class="notice" role="alert" hidden>
+        <p><strong>The delivery van broke down.</strong> <span id="load-error-text"></span></p>
+        <button id="retry" class="brass" type="button">Try again</button>
+      </div>
+    </div>
+
+    <div class="waiting">
+      <section class="game card" aria-labelledby="game-title">
+        <p class="card-tab">While you wait</p>
+        <h3 id="game-title">Beat the librarian</h3>
+        <p class="fine">Which card answers the question? Pick one, then see what the model picked.</p>
+        <p id="quiz-question" class="quiz-question"></p>
+        <div id="quiz-options" class="quiz-options"></div>
+        <p id="quiz-verdict" class="quiz-verdict" aria-live="polite"></p>
+        <div class="quiz-foot">
+          <span id="quiz-score" class="score"></span>
+          <button id="quiz-next" class="link" type="button" hidden>Next question →</button>
+        </div>
+      </section>
+      <p class="margin-note"><span>Margin note</span> <span id="fact"></span></p>
+    </div>
+  </section>
+
+  <!-- 3. The desk -->
+  <section id="desk" class="screen desk" hidden>
+    <aside class="on-shelf">
+      <p class="label">On the shelf today</p>
+      <div class="book">
+        <p class="book-publisher" id="doc-publisher"></p>
+        <p class="book-title" id="doc-title"></p>
+        <p class="book-sub" id="doc-subtitle"></p>
+        <p class="book-meta" id="doc-meta"></p>
+      </div>
+      <div class="book-actions">
+        <button id="read-here" class="brass" type="button" hidden>Read it here</button>
+        <a id="open-pdf" class="link" target="_blank" rel="noopener">Open the PDF on salesforce.com ↗</a>
+      </div>
+      <details class="contents">
+        <summary>What’s inside</summary>
+        <ol id="outline"></ol>
+      </details>
+      <p class="fine">This is the only document the desk knows. Anything else, it can only shrug at.</p>
+    </aside>
+
+    <div class="counter">
+      <form id="ask" class="ask card">
+        <label for="question">What would you like to know?</label>
+        <textarea id="question" rows="2" maxlength="300" placeholder="How do I add several users at once?"></textarea>
+        <div class="ask-foot">
+          <span class="fine">Enter to ask · Shift+Enter for a new line</span>
+          <button id="send" class="brass" type="submit">Ask the librarian</button>
+        </div>
+      </form>
+      <div id="examples" class="examples" aria-label="Example questions"></div>
+
+      <div id="result" hidden>
+        <ol class="steps" aria-live="polite">
+          <li id="step-read"><span class="dot"></span><span>Reading your question</span><em></em></li>
+          <li id="step-search"><span class="dot"></span><span>Searching the card drawers</span><em></em></li>
+          <li id="step-write"><span class="dot"></span><span>Writing your answer</span><em></em></li>
+        </ol>
+
+        <figure class="cabinet">
+          <div id="drawers" class="drawers"></div>
+          <figcaption><span id="drawer-caption"></span> <span class="legend">warmer = closer match</span></figcaption>
+        </figure>
+
+        <section id="answer" class="answer" hidden aria-live="polite"></section>
+
+        <h3 id="cards-title" class="label" hidden>The five closest passages</h3>
+        <ol id="cards" class="cards"></ol>
+        <p id="cards-note" class="fine" hidden>These are the closest matches, even when the guide doesn’t cover your question. A librarian can only fetch what’s on the shelf.</p>
+      </div>
+      <p id="ask-error" class="notice" role="alert" hidden></p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>Search by <a href="https://huggingface.co/Thelivu/Thelivu-750M">Thelivu-750M</a> with its
+    <a href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding">embedding adapter</a>, run by ONNX Runtime Web.</p>
+  <p>A technology demo. Not affiliated with or endorsed by Salesforce. The guide and the passages quoted from it are
+    © Salesforce, Inc.; Salesforce and Sales Cloud are its trademarks.</p>
+</footer>
+
+<dialog id="reader">
+  <form method="dialog"><button class="link">Close ✕</button></form>
+  <div id="reader-frame"></div>
+</dialog>
+
+</body>
+</html>

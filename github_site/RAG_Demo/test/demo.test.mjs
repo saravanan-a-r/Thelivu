@@ -1,0 +1,67 @@
+// node --test github_site/RAG_Demo/test/demo.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+
+import { graphOf, loraParameters, readSafetensors, writeAdapter } from '../js/lib/adapter.js';
+import { meanPool, readCatalogue, search } from '../js/lib/catalogue.js';
+import { answerInput, escapeText, unescapeText } from '../js/lib/prompt.js';
+import { Tokenizer } from '../js/lib/tokenizer.js';
+
+const file = readFileSync(new URL('../data/catalogue.trag', import.meta.url));
+const catalogue = readCatalogue(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
+
+test('the committed catalogue is complete and its vectors are unit length', () => {
+  assert.equal(catalogue.chunks.length, 97);
+  for (let i = 0; i < catalogue.chunks.length; i++) {
+    const vector = catalogue.vectors.subarray(i * 1024, (i + 1) * 1024);
+    assert.ok(Math.abs(Math.hypot(...vector) - 1) < 1e-4);
+  }
+  for (const item of catalogue.quiz) assert.equal(item.options.length, 3);
+});
+
+test('a chunk is its own nearest neighbour', () => {
+  for (const i of [0, 40, 96]) {
+    assert.equal(search(catalogue, catalogue.vectors.subarray(i * 1024, (i + 1) * 1024), 5).top[0], i);
+  }
+});
+
+test('mean pooling returns a unit vector', () => {
+  assert.deepEqual([...meanPool(Float32Array.of(3, 0, 3, 8), 2)].map((v) => v.toFixed(1)), ['0.6', '0.8']);
+});
+
+test('tokenizer picks the best-scoring pieces and falls back to bytes', () => {
+  const vocab = [['<pad>', 0], ['</s>', 0], ['<unk>', 0], ['▁a', -1], ['b', -1], ['▁ab', -1], ['<0x63>', -3]];
+  const tokenizer = new Tokenizer({ normalizer: null, pre_tokenizer: { type: 'Metaspace' }, model: { type: 'Unigram', unk_id: 2, vocab } });
+  assert.deepEqual(tokenizer.encode(' abc'), [5, 6]);
+  assert.equal(tokenizer.decode([5, 6]), ' abc');
+});
+
+test('escaping survives a round trip', () => {
+  for (const text of ['plain', 'a ▁ b', '▁']) {
+    assert.ok(!escapeText(text).includes('▁'));
+    assert.equal(unescapeText(escapeText(text)), text);
+  }
+});
+
+test('answer input frames the question and keeps only the passages that fit', () => {
+  const ids = { '<reserved_5>': 5, '<reserved_6>': 6, '<reserved_7>': 7, '<reserved_8>': 8, '<reserved_9>': 9, '</s>': 1 };
+  const tokenizer = { tokenToId: (t) => ids[t], encode: (t) => Array(t.length).fill(100) };
+  const passages = [{ title: 't', text: 'x' }, { title: 't', text: 'y'.repeat(50) }];
+  const { ids: out, used } = answerInput(tokenizer, 'q', passages, 30);
+  assert.equal(used, 1);
+  assert.deepEqual([out[0], out[1], out[3], out[4], out.at(-2), out.at(-1)], [5, 6, 7, 8, 9, 1]);
+});
+
+test('adapter weights go to the graph that holds them, transposed and scaled', () => {
+  assert.equal(graphOf('decoder.layers.0.cross_attn.k_proj.lora_A'), 'encoder');
+  assert.equal(graphOf('decoder.layers.0.cross_attn.q_proj.lora_A'), 'decoder');
+  const header = JSON.stringify({ 'encoder.layers.0.self_attn.q_proj.lora_B': { dtype: 'F32', shape: [2, 1], data_offsets: [0, 8] } });
+  const bytes = new Uint8Array(8 + header.length + 8);
+  new DataView(bytes.buffer).setBigUint64(0, BigInt(header.length), true);
+  bytes.set(new TextEncoder().encode(header), 8);
+  bytes.set(new Uint8Array(Float32Array.of(1, 2).buffer), 8 + header.length);
+  const { encoder, decoder } = loraParameters(readSafetensors(bytes), 3);
+  assert.deepEqual([encoder[0].dims, [...encoder[0].data], decoder.length], [[1, 2], [3, 6], 0]);
+  assert.equal(new TextDecoder().decode(writeAdapter(encoder).subarray(4, 8)), 'TORT');
+});
