@@ -105,6 +105,58 @@ def test_answers_up_to_max_target_tokens_are_kept(codec, tmp_path):
     assert [s["id"] for _, _, s in rows] == [str(n)] and dropped == 1
 
 
+def test_a_samples_folder_with_subfolders_loads_every_file(tmp_path):
+    # Stage 2: the new rows and the stage-1 replay rows sit side by side in train/ and eval/.
+    for sub, names in (("train", ("train.jsonl", "stage_1_train.jsonl")), ("eval", ("eval.jsonl", "stage_1_eval.jsonl"))):
+        (tmp_path / sub).mkdir()
+        for name in names:
+            (tmp_path / sub / name).write_text("")
+    train_files, eval_files = train.data_files(tmp_path)
+    assert [p.name for p in train_files] == ["stage_1_train.jsonl", "train.jsonl"]
+    assert [p.name for p in eval_files] == ["eval.jsonl", "stage_1_eval.jsonl"]
+
+
+def test_a_samples_folder_with_train_and_eval_files_is_read_as_before(tmp_path):
+    (tmp_path / "train.jsonl").write_text("")
+    assert train.data_files(tmp_path) == ([tmp_path / "train.jsonl"], [tmp_path / "eval.jsonl"])
+    with pytest.raises(SystemExit):
+        train.data_files(tmp_path / "missing")
+
+
+def test_several_files_are_all_loaded_and_mixed(codec, tmp_path):
+    # Mixed, so that an eval limit scores rows of both files, not only the first file.
+    paths = [tmp_path / "a.jsonl", tmp_path / "b.jsonl"]
+    for path in paths:
+        path.write_text("".join(json.dumps({**sample(), "id": f"{path.stem}{n}"}) + "\n" for n in range(50)))
+    rows, dropped = train.load_samples(paths, codec)
+    ids = [s["id"] for _, _, s in rows]
+    assert dropped == 0 and sorted(ids) == sorted(f"{k}{n}" for k in "ab" for n in range(50))
+    assert {i[0] for i in ids[:20]} == {"a", "b"}
+    assert ids == [s["id"] for _, _, s in train.load_samples(paths, codec)[0]]
+    assert len(train.load_samples(paths, codec, limit=10)[0]) == 10
+
+
+def saved_adapter(folder, rank=16, fingerprint="f" * 64, tokens=None):
+    folder.mkdir()
+    (folder / "adapter.safetensors").write_bytes(b"")
+    (folder / "adapter_config.json").write_text(json.dumps({
+        "adapter": {"rank": rank, "targets": train.TARGETS, "trainable_tokens": tokens or list(train.FRAME.values())},
+        "base": {"fingerprint": fingerprint}}))
+    return folder
+
+
+def test_a_matching_saved_adapter_can_start_training(tmp_path):
+    assert train.init_adapter_problems(saved_adapter(tmp_path / "a"), 16, "f" * 64) == []
+
+
+def test_a_saved_adapter_that_does_not_fit_this_run_is_refused(tmp_path):
+    # Stage 2 continues the stage-1 adapter: another rank, frame or base would not load, or not mean the same thing.
+    assert train.init_adapter_problems(tmp_path / "missing", 16, "f" * 64)
+    problems = train.init_adapter_problems(saved_adapter(tmp_path / "a", rank=8, fingerprint="e" * 64,
+                                                         tokens=["<reserved_5>"]), 16, "f" * 64)
+    assert len(problems) == 3 and "--rank 8" in problems[0]
+
+
 def test_relative_paths_are_taken_from_the_adapter_folder(tmp_path):
     assert train.resolve("runs/main/best") == train.HERE / "runs/main/best"
     assert train.resolve(tmp_path) == tmp_path

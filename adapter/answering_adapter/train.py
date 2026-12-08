@@ -6,6 +6,8 @@ Answering adapter: LoRA + learned frame-token embeddings on the frozen Thelivu b
     ... --resume               continue a stopped run from runs/main/resume.pt (same settings)
     ... evaluate --adapter runs/main/best [--limit 500]
     ... --samples dataset/samples/pilot     train / evaluate on a folder with train.jsonl + eval.jsonl instead
+    ... --samples dataset/stage_2           or on every *.jsonl in its train/ and eval/ (or evals/) subfolders
+    ... --init-adapter runs/main/final      start training from a saved adapter instead of a new one (stage 2)
 Relative --samples, --out and --adapter paths are taken from this folder, wherever the command runs.
 train.sh starts TensorBoard and the run, and continues a stopped run.
 
@@ -13,7 +15,8 @@ Data: dataset/final/train/train.jsonl and dataset/final/evals/evals.jsonl, the c
 
 A run with --out writes <out>/train_log.jsonl, <out>/run_config.json, TensorBoard event files in <out>/tensorboard
 (TENSORBOARD_GUIDE below says what each graph is), best/ and final/ adapters and, at the end, best/eval_full.json:
-best/ scored on every eval row. Step 0 is scored before training (the base with the untrained adapter, a no-op).
+best/ scored on every eval row. Step 0 is scored before training: the base with the untrained adapter (a no-op), or
+with --init-adapter the adapter training starts from.
 
 Encoder input (reserved token ids from the tokenizer, recorded in tokenizer/USED_RESERVED.md):
     <reserved_5>                                   answer mode
@@ -108,24 +111,42 @@ def resolve(path):
     return path if path.is_absolute() else HERE / path
 
 
-def load_samples(path, codec, limit=None):
-    """With a limit, a fixed random subset: the final train file is grouped by category, so its first lines are all
-    one kind of sample."""
+def data_files(folder):
+    """The train and eval files of a --samples folder: train.jsonl + eval.jsonl, or every *.jsonl in its train/ and
+    eval/ (or evals/) subfolders (stage 2: the new data next to the stage-1 replay rows)."""
+    if (folder / "train.jsonl").exists():
+        return [folder / "train.jsonl"], [folder / "eval.jsonl"]
+    train_files = sorted((folder / "train").glob("*.jsonl"))
+    eval_files = sorted(p for sub in ("eval", "evals") for p in (folder / sub).glob("*.jsonl"))
+    if not train_files or not eval_files:
+        sys.exit(f"--samples {folder}: no train.jsonl, and no *.jsonl in both train/ and eval/ (or evals/)")
+    return train_files, eval_files
+
+
+def load_samples(paths, codec, limit=None):
+    """paths: one file or a list. With a limit, a fixed random subset: the final train file is grouped by category, so
+    its first lines are all one kind of sample. Several files are mixed the same way, so that an eval --limit or
+    --eval-limit scores rows of every file, not only the first one."""
+    paths = [paths] if isinstance(paths, (str, Path)) else list(paths)
+
+    def read(path):
+        with open(path, encoding="utf-8") as f:
+            yield from f
+
+    lines = (line for path in paths for line in read(path))
+    if limit or len(paths) > 1:
+        lines = list(lines)
+        random.Random(0).shuffle(lines)
     rows, dropped = [], 0
-    with open(path, encoding="utf-8") as f:
-        lines = f
-        if limit:
-            lines = f.readlines()
-            random.Random(0).shuffle(lines)
-        for line in lines:
-            s = json.loads(line)
-            src, tgt = codec.source(s), codec.target(s)
-            if len(src) > MAX_SOURCE or len(tgt) > MAX_TARGET:
-                dropped += 1
-                continue
-            rows.append((src, tgt, s))
-            if limit and len(rows) >= limit:
-                break
+    for line in lines:
+        s = json.loads(line)
+        src, tgt = codec.source(s), codec.target(s)
+        if len(src) > MAX_SOURCE or len(tgt) > MAX_TARGET:
+            dropped += 1
+            continue
+        rows.append((src, tgt, s))
+        if limit and len(rows) >= limit:
+            break
     return rows, dropped
 
 
@@ -201,9 +222,33 @@ def build_model(codec, rank, device, adapter_dir=None):
     if adapter.token_delta is not None:
         adapter.token_delta.to(device)
     if adapter_dir:
-        from safetensors.torch import load_file
-        adapter.load_state_dict(load_file(str(Path(adapter_dir) / "adapter.safetensors")))
+        load_adapter_weights(adapter, adapter_dir)
     return model, adapter, info
+
+
+def load_adapter_weights(adapter, adapter_dir):
+    from safetensors.torch import load_file
+    adapter.load_state_dict(load_file(str(Path(adapter_dir) / "adapter.safetensors")))
+
+
+def init_adapter_problems(adapter_dir, rank, base_fingerprint):
+    """Why a saved adapter cannot be the starting point of this run (empty list: it can). Its rank, LoRA targets and
+    frame tokens must be the ones this run trains, and it must belong to the same base."""
+    config_file = Path(adapter_dir) / "adapter_config.json"
+    if not config_file.is_file() or not (Path(adapter_dir) / "adapter.safetensors").is_file():
+        return [f"{adapter_dir} has no adapter_config.json + adapter.safetensors"]
+    config = json.loads(config_file.read_text())
+    saved, problems = config["adapter"], []
+    if saved["rank"] != rank:
+        problems.append(f"rank {saved['rank']}, this run trains rank {rank} (set --rank {saved['rank']})")
+    if {k: list(v) for k, v in saved["targets"].items()} != {k: list(v) for k, v in TARGETS.items()}:
+        problems.append("its LoRA targets differ from this run's")
+    if list(saved["trainable_tokens"]) != list(FRAME.values()):
+        problems.append("its frame tokens differ from this run's")
+    if config["base"]["fingerprint"] != base_fingerprint:
+        problems.append(f"trained on another base (fingerprint {config['base']['fingerprint'][:12]}..., "
+                        f"this base {base_fingerprint[:12]}...)")
+    return problems
 
 
 # ---------------------------------------------------------------- evaluation
@@ -535,7 +580,8 @@ def rss_gb():
 
 # ---------------------------------------------------------------- training
 # The settings a resumed run must share with the run it continues: anything else would silently change the training.
-RESUME_SETUP = ("rank", "lr", "epochs", "max_tokens", "accum", "limit", "eval_limit", "no_repeat_ngram")
+RESUME_SETUP = ("rank", "lr", "epochs", "max_tokens", "accum", "limit", "eval_limit", "no_repeat_ngram",
+                "init_adapter")
 
 
 def save_resume(path, state):
@@ -553,9 +599,13 @@ def check_resume_setup(saved, current):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", nargs="?", default="train", choices=["train", "evaluate"])
-    ap.add_argument("--samples", default=None, help="folder with train.jsonl + eval.jsonl; default: dataset/final")
+    ap.add_argument("--samples", default=None,
+                    help="folder with train.jsonl + eval.jsonl, or with train/ and eval/ subfolders of *.jsonl files "
+                         "(all loaded); default: dataset/final")
     ap.add_argument("--out", default=None)
     ap.add_argument("--adapter", default=None)
+    ap.add_argument("--init-adapter", default=None,
+                    help="train: start from this saved adapter (e.g. runs/main/final for stage 2) instead of a new one")
     ap.add_argument("--rank", type=int, default=16)
     ap.add_argument("--lr", type=float, default=2e-4)
     ap.add_argument("--epochs", type=float, default=1.0)
@@ -578,15 +628,16 @@ def main():
         ap.error("--save-every must be at least 1")
     if a.mode == "evaluate" and not a.adapter:
         ap.error("evaluate needs --adapter")
+    if a.mode == "evaluate" and a.init_adapter:
+        ap.error("--init-adapter is for training; evaluate takes --adapter")
+    if a.init_adapter:
+        a.init_adapter = str(resolve(a.init_adapter))
     adapter_dir = resolve(a.adapter) if a.adapter else None
     torch.manual_seed(0)
     device = torch.device("cuda")
     codec = Codec()
-    train_file, eval_file = TRAIN_FILE, EVAL_FILE
-    if a.samples:
-        samples = resolve(a.samples)
-        train_file, eval_file = samples / "train.jsonl", samples / "eval.jsonl"
-    eval_rows, ed = load_samples(eval_file, codec)
+    train_files, eval_files = ([TRAIN_FILE], [EVAL_FILE]) if not a.samples else data_files(resolve(a.samples))
+    eval_rows, ed = load_samples(eval_files, codec)
     model, adapter, info = build_model(codec, a.rank, device, adapter_dir if a.mode == "evaluate" else None)
     if a.mode == "evaluate":
         metrics, ex = evaluate(model, codec, eval_rows, device, a.max_tokens, a.limit, a.no_repeat_ngram)
@@ -595,7 +646,13 @@ def main():
         out.write_text(json.dumps({"metrics": metrics, "no_repeat_ngram": a.no_repeat_ngram, "examples": ex}, indent=1,
                                   ensure_ascii=False))
         return
-    train_rows, td = load_samples(train_file, codec, a.limit)
+    if a.init_adapter:
+        problems = init_adapter_problems(a.init_adapter, a.rank, info.fingerprint)
+        if problems:
+            sys.exit(f"--init-adapter {a.init_adapter}: " + "; ".join(problems))
+        load_adapter_weights(adapter, a.init_adapter)
+        print(f"starting from the adapter in {a.init_adapter}", flush=True)
+    train_rows, td = load_samples(train_files, codec, a.limit)
     print(f"train {len(train_rows)} (dropped {td} over length), eval {len(eval_rows)} (dropped {ed}); "
           f"adapter params {adapter.parameter_count():,}", flush=True)
     if a.checkpointing:
@@ -616,8 +673,8 @@ def main():
     if out:
         out.mkdir(parents=True, exist_ok=True)
     resume_file = out / "resume.pt" if out and not a.time_steps else None
-    setup = {k: getattr(a, k) for k in RESUME_SETUP} | {"train_file": str(train_file), "train_rows": len(train_rows),
-                                                         "total": total}
+    setup = {k: getattr(a, k) for k in RESUME_SETUP} | {"train_files": [str(p) for p in train_files],
+                                                         "train_rows": len(train_rows), "total": total}
     queue, step, best, best_step, seen = list(epoch_batches), 0, None, None, {"examples": 0, "target_tokens": 0}
     if a.resume:
         if not resume_file.exists():
@@ -645,8 +702,10 @@ def main():
     board = Board(out / "tensorboard" if resume_file else None, purge_step=step + 1 if a.resume else None)
     token_names = {codec.map[t]: k for k, t in FRAME.items()}
     if resume_file:
-        config = {"args": vars(a), "setup": setup, "train_file": {"path": str(train_file), "sha256": file_sha256(train_file)},
-                  "eval_file": {"path": str(eval_file), "sha256": file_sha256(eval_file)},
+        config = {"args": vars(a), "setup": setup, "train_files": [{"path": str(p), "sha256": file_sha256(p)} for p in train_files],
+                  "eval_files": [{"path": str(p), "sha256": file_sha256(p)} for p in eval_files],
+                  "init_adapter": a.init_adapter and {"path": a.init_adapter,
+                                                      "sha256": file_sha256(Path(a.init_adapter) / "adapter.safetensors")},
                   "train_rows": len(train_rows), "train_dropped_over_length": td, "eval_rows": len(eval_rows),
                   "eval_dropped_over_length": ed, "steps": total, "steps_per_epoch": len(epoch_batches) // a.accum,
                   "warmup_steps": warm, "adapter_params": adapter.parameter_count(), "base": BASE,

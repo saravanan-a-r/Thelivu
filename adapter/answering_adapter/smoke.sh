@@ -51,7 +51,7 @@ for path in ("best/adapter.safetensors", "best/eval_full.json", "final/adapter.s
     assert (run / path).exists(), f"{path} missing"
 config = json.loads((run / "run_config.json").read_text())
 assert config["steps"] == 25 and [r["step"] for r in config["resumes"]] == [10], "run_config.json resume record"
-assert len(config["train_file"]["sha256"]) == 64
+assert [len(f["sha256"]) for f in config["train_files"] + config["eval_files"]] == [64, 64]
 
 events = EventAccumulator(str(run / "tensorboard"), size_guidance={"scalars": 0})
 events.Reload()
