@@ -59,7 +59,7 @@ BASE = "/home/admin1/projects/huggingface/Thelivu-750M-release/Thelivu-750M"
 TOKENIZER = ROOT / "tokenizer/training/output"
 FRAME = {"mode": "<reserved_5>", "q_open": "<reserved_6>", "q_close": "<reserved_7>", "c_open": "<reserved_8>",
          "c_close": "<reserved_9>", "h_open": "<reserved_10>", "h_close": "<reserved_11>"}
-MAX_SOURCE, MAX_TARGET = 2048, 256
+MAX_SOURCE, MAX_TARGET = 2048, 512
 TRAIN_FILE = HERE / "dataset/final/train/train.jsonl"
 EVAL_FILE = HERE / "dataset/final/evals/evals.jsonl"
 TARGETS = {g: ("q_proj", "k_proj", "v_proj", "o_proj") for g in
@@ -253,7 +253,7 @@ def evaluate(model, codec, rows, device, max_tokens, limit=None, no_repeat_ngram
     for ids in batches(rows, max_tokens // 2, random.Random(0), shuffle=False):
         enc, emask, *_ = collate(rows, ids, codec.pad, start, device)
         with torch.autocast("cuda", dtype=torch.bfloat16):
-            res = greedy_decode(model, enc, emask, max_new_tokens=128, no_repeat_ngram_size=no_repeat_ngram)
+            res = greedy_decode(model, enc, emask, max_new_tokens=MAX_TARGET, no_repeat_ngram_size=no_repeat_ngram)
         for i, seq, done in zip(ids, res.sequences, res.terminated):
             outs.append((i, codec.dec(seq), len(seq), bool(done)))
     metrics, examples = score_outputs(rows, outs, nll, ntok, forced)
@@ -394,7 +394,7 @@ best step: the numbers to report. `gpu/*`: nvidia-smi every 30 s.
 | idk/cites_a_chunk | says "I don't know" yet cites a chunk | low |
 | generation/token_f1_reference, chrf_reference | output vs reference target (token F1 without citations; chrF 0-100) | rise |
 | generation/length_ratio, output_tokens | output words / reference words; generated tokens | ratio near 1 |
-| generation/terminated_rate, loop_rate, empty_rate | stopped with </s> before 128 tokens; a word 3-gram 3+ times; empty | ~1, ~0, 0 |
+| generation/terminated_rate, loop_rate, empty_rate | stopped with </s> before {max_target} tokens; a word 3-gram 3+ times; empty | ~1, ~0, 0 |
 | generation/distinct_2 | unique word bigrams over all outputs | a sudden drop = degenerate outputs |
 | adapter/relative_delta/* | adapter change / base weight size, per projection and group | grows smoothly |
 | adapter/grad_norm/* | gradient norm per target group (before clipping) | which layers learn |
@@ -661,7 +661,7 @@ def main():
             config = saved
         config_file.write_text(json.dumps(config, indent=1, default=str))
         board.text(step, "run/config", "```\n" + json.dumps(config, indent=1, default=str) + "\n```")
-        board.text(step, "guide", TENSORBOARD_GUIDE.format(accum=a.accum, max_tokens=a.max_tokens,
+        board.text(step, "guide", TENSORBOARD_GUIDE.format(accum=a.accum, max_tokens=a.max_tokens, max_target=MAX_TARGET,
                                                            eval_every=a.eval_every, eval_limit=a.eval_limit))
         board.flush()
     telemetry = GpuTelemetry(board, lambda: step) if resume_file else None

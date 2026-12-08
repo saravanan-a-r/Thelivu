@@ -93,6 +93,18 @@ def test_a_limit_takes_a_random_subset_not_the_first_lines(codec, tmp_path):
     assert [s["id"] for _, _, s in everything] == [f"{k}{n}" for k in ("answer", "idk") for n in range(50)]
 
 
+def test_answers_up_to_max_target_tokens_are_kept(codec, tmp_path):
+    # Stage-2 answers run to 511 tokens: one at the limit loads, one token more is dropped.
+    def target_of(n):
+        return {**sample(), "target": "Ann wrote it [1]." + " Ann" * n}
+    n = next(n for n in range(train.MAX_TARGET) if len(codec.target(target_of(n))) == train.MAX_TARGET)
+    assert len(codec.target(target_of(n + 1))) == train.MAX_TARGET + 1
+    path = tmp_path / "train.jsonl"
+    path.write_text("".join(json.dumps({**target_of(k), "id": str(k)}) + "\n" for k in (n, n + 1)))
+    rows, dropped = train.load_samples(path, codec)
+    assert [s["id"] for _, _, s in rows] == [str(n)] and dropped == 1
+
+
 def test_relative_paths_are_taken_from_the_adapter_folder(tmp_path):
     assert train.resolve("runs/main/best") == train.HERE / "runs/main/best"
     assert train.resolve(tmp_path) == tmp_path
