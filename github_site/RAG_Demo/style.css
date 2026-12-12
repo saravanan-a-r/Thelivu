@@ -192,7 +192,8 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-col
 .result-passages .note { margin: 10px 0 0; font-size: 12px; }
 
 .details h2 { margin-bottom: 14px; }
-.details-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.details-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 1100px) { .details-grid > .panel:first-child { grid-column: 1 / -1; } .details-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .details .panel { padding: 18px 20px; font-size: 13px; }
 .scores { display: flex; gap: 28px; margin: 4px 0 10px; }
 .scores p { margin: 0; }

@@ -33,6 +33,7 @@
     <nav>
       <a href="https://huggingface.co/Thelivu/Thelivu-750M" target="_blank" rel="noopener">Base model</a>
       <a href="https://huggingface.co/Thelivu/Thelivu-750M-Embedding" target="_blank" rel="noopener">Embedding adapter</a>
+      <a href="https://huggingface.co/Thelivu/Thelivu-750M-Answering" target="_blank" rel="noopener">Answering adapter</a>
       <a href="https://github.com/saravanan-a-r/Thelivu/tree/main/github_site/RAG_Demo" target="_blank" rel="noopener">Source</a>
     </nav>
   </div>
@@ -66,8 +67,8 @@
         </li>
         <li>
           <h3>Generate an answer</h3>
-          <p>An answering adapter writes a reply grounded in those passages and cites them.</p>
-          <span class="tag soon" id="generation-tag">Adapter in training</span>
+          <p>Thelivu-750M, with its answering adapter, writes a reply from those passages and cites each one it uses.</p>
+          <span class="tag live" id="generation-tag">Available</span>
         </li>
       </ol>
     </div>
@@ -116,7 +117,7 @@
       <label for="question" class="sr-only">Your question</label>
       <textarea id="question" rows="3" maxlength="300" placeholder="For example: How do I add several users at once?"></textarea>
       <div class="ask-foot">
-        <button class="button" id="send" type="submit">Search</button>
+        <button class="button" id="send" type="submit">Ask</button>
       </div>
     </form>
     <p class="examples-label">Try one of these</p>
@@ -154,6 +155,7 @@
         <dl>
           <div><dt>Base model</dt><dd>Thelivu-750M, int8 ONNX</dd></div>
           <div><dt>Retrieval</dt><dd>Thelivu-750M-Embedding (LoRA, rank 32)</dd></div>
+          <div><dt>Answering</dt><dd>Thelivu-750M-Answering (LoRA, rank 16), greedy, up to 512 tokens</dd></div>
           <div><dt>Runtime</dt><dd>ONNX Runtime Web 1.31: WebGPU, or the CPU without it</dd></div>
           <div><dt>Chunking</dt><dd>Whole sentences, up to 128 tokens, no overlap</dd></div>
           <div><dt>Search</dt><dd>Exact cosine similarity in the browser</dd></div>
@@ -166,6 +168,14 @@
           <p><strong>60%</strong><span>right passage ranked first</span></p>
         </div>
         <p>Measured on 96 questions written for this guide while building the demo. It is an indication, not an independent benchmark.</p>
+      </div>
+      <div class="panel">
+        <h3>Answer quality</h3>
+        <div class="scores">
+          <p><strong>89.5%</strong><span>of citations point to a supporting passage</span></p>
+          <p><strong>92.6%</strong><span>of answer sentences supported by the passages</span></p>
+        </div>
+        <p>Measured on held-out documentation questions. Every answer links its [n] citations to the passages on the right, so each claim can be checked.</p>
       </div>
     </div>
   </section>

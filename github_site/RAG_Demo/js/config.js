@@ -25,15 +25,13 @@ export const CONFIG = {
     maxQueryTokens: 64,
   },
 
-  // The answering adapter is still in training. Once it is published, replace null with:
-  //   {
-  //     repo: 'Thelivu/<answering adapter repository>',
-  //     revision: '<commit>',
-  //     adapter: { path: 'adapter.safetensors', bytes: <size>, sha256: '<hash>' },
-  //     config: { path: 'adapter_config.json', bytes: <size>, sha256: '<hash>' },
-  //   }
-  // The page then also downloads the decoder and writes answers.
-  answering: null,
+  // With the answering adapter (null turns answers off), the page also downloads the decoder and writes answers.
+  answering: {
+    repo: 'Thelivu/Thelivu-750M-Answering',
+    revision: '9acb9a37f67ad80a50140d560676d54faeb5f0e2',
+    adapter: { path: 'adapter.safetensors', bytes: 73263120, sha256: 'fb0af8513ed7415381a260577d7429c5bbb47980fd66025327c6cfa2cc18dd30' },
+    config: { path: 'adapter_config.json', bytes: 5518, sha256: 'a61df35d7604a3fe97ca0649d7ce4e0e483788437887b5eb16568cb477cd020a' },
+  },
 
   maxSourceTokens: 2048,
   maxAnswerTokens: 512, // the adapter is trained on answers up to 512 tokens (step lists run long)

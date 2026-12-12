@@ -271,7 +271,7 @@ function stage(name, state, note) {
 function setBusy(value) {
   busy = value;
   $('send').disabled = value;
-  $('send').textContent = value ? 'Working…' : 'Search';
+  $('send').textContent = value ? 'Working…' : CONFIG.answering ? 'Ask' : 'Search';
   for (const button of $('examples').children) button.disabled = value;
 }
 
