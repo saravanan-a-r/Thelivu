@@ -36,7 +36,7 @@ export const CONFIG = {
   answering: null,
 
   maxSourceTokens: 2048,
-  maxAnswerTokens: 256,
+  maxAnswerTokens: 512, // the adapter is trained on answers up to 512 tokens (step lists run long)
   topK: 5,
 };
 

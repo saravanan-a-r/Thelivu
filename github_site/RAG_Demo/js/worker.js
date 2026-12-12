@@ -9,6 +9,7 @@
 
 import { CACHE_NAME, CONFIG, ENGINES, RUNTIME_DIR, downloadList } from './config.js';
 import { answeringInputs, loraParameters, neutralParameters, readSafetensors, writeAdapter } from './lib/adapter.js';
+import { cleanAnswer } from './lib/answer.js';
 import { meanPool, readCatalogue, search } from './lib/catalogue.js';
 import { download } from './lib/download.js';
 import { hiddenStatePatch } from './lib/model-patch.js';
@@ -194,7 +195,8 @@ function embedQuestion(question) {
 async function writeAnswer(id, question, top) {
   const { tokenizer, encoder, answering, catalogue } = model;
   const { layers, heads, headDim } = CONFIG.base;
-  const passages = top.map((i) => ({ title: catalogue.chunks[i].section.at(-1), text: catalogue.chunks[i].text }));
+  // "Page › Section", the two-level breadcrumb the adapter's document training rows use.
+  const passages = top.map((i) => ({ title: catalogue.chunks[i].section.slice(-2).join(' › '), text: catalogue.chunks[i].text }));
   const { ids } = answerInput(tokenizer, question, passages, CONFIG.maxSourceTokens);
 
   const names = [];
@@ -238,7 +240,7 @@ async function writeAnswer(id, question, top) {
     send({ type: 'partial', id, text: unescapeText(tokenizer.decode(written)) });
   }
   for (const tensor of [...Object.values(cache), ...Object.values(memory)]) tensor.dispose();
-  return { text: unescapeText(tokenizer.decode(written)), finished, tokens: written };
+  return { text: cleanAnswer(unescapeText(tokenizer.decode(written))), finished, tokens: written };
 }
 
 async function ask(id, question) {

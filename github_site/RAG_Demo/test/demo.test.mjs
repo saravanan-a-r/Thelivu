@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 import { answeringInputs, graphOf, loraParameters, neutralParameters, readSafetensors, writeAdapter } from '../js/lib/adapter.js';
+import { cleanAnswer } from '../js/lib/answer.js';
 import { meanPool, readCatalogue, search } from '../js/lib/catalogue.js';
 import { answerInput, escapeText, unescapeText } from '../js/lib/prompt.js';
 import { Tokenizer } from '../js/lib/tokenizer.js';
@@ -82,4 +83,28 @@ test('the GPU stand-ins are non-empty zeros for exactly the inputs an adapter le
   const values = fill.filter((p) => p.name !== 'token_delta.ids');
   assert.ok(values.every((p) => p.data.length > 0 && p.data.every((v) => v === 0)));
   assert.equal(new TextDecoder().decode(writeAdapter(fill).subarray(4, 8)), 'TORT');
+});
+
+test('cleanAnswer drops a step that repeats an earlier one and renumbers the rest', () => {
+  const text = [
+    'To add multiple users, follow these steps:',
+    '1. From Setup, enter Users in the Quick Find box, then select Users [1].',
+    '2. Select a profile, which specifies the user’s minimum permissions and access settings [4].',
+    '3. Select a profile, which specifies the user’s minimum permissions and access settings [4].',
+    '4. Click Save [5].',
+  ].join('\n');
+  assert.equal(cleanAnswer(text), [
+    'To add multiple users, follow these steps:',
+    '1. From Setup, enter Users in the Quick Find box, then select Users [1].',
+    '2. Select a profile, which specifies the user’s minimum permissions and access settings [4].',
+    '3. Click Save [5].',
+  ].join('\n'));
+});
+
+test('cleanAnswer keeps parallel lines that differ in what matters, and correct answers unchanged', () => {
+  const parallel = '1. On Linux, create an environment variable named `JAVA_OPTS` with the agent path [1].\n'
+    + '2. On Windows, create an environment variable named `CATALINA_OPTS` with the agent path [1].';
+  assert.equal(cleanAnswer(parallel), parallel);
+  const plain = 'You can add up to 10 users at a time [1]. Your edition sets the maximum [1].';
+  assert.equal(cleanAnswer(plain), plain);
 });
