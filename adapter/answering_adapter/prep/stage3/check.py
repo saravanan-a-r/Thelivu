@@ -31,10 +31,26 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "prep"))
-sys.path.insert(0, str(HERE / "prep/stage2_rewrite"))
 import train as T  # noqa: E402
 from build_samples import IDK  # noqa: E402
-from validate import STOP, words  # noqa: E402
+
+STOP = set("a an the of to in on at for by with from and or but as is are was were be been being it its this that these "
+           "those he she they his her their them him which who whom whose what when where why how also than then there "
+           "into over after before during about not no can could would should may might will has have had do does did "
+           "such so very more most other some any each all both one".split())
+
+
+def stem(w):
+    """Crude suffix strip so light paraphrase (plays / played / playing, city / cities) still matches."""
+    for suf in ("ies", "ing", "ed", "es", "s"):
+        if len(w) > len(suf) + 2 and w.endswith(suf):
+            return w[: -len(suf)] + ("y" if suf == "ies" else "")
+    return w
+
+
+def words(t):
+    return [stem(w) for w in re.findall(r"[a-z0-9]+", t.lower())]
+
 
 CITE = re.compile(r"\[(\d+)\]")
 META = re.compile(r"\b(the|these|this|provided|given) (passage|text|context|document|source|excerpt)s?\b|"
