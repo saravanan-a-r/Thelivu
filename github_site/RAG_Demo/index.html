@@ -9,6 +9,7 @@
 <link rel="icon" href="../favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
 <script type="module" src="js/app.js"></script>
+<script type="module" src="js/howto.js"></script>
 </head>
 <body>
 
@@ -54,23 +55,105 @@
       </aside>
 
       <h1 id="how-title">How it works</h1>
-      <ol class="flow">
-        <li>
-          <h3>Embed the question</h3>
-          <p>Thelivu-750M, with its embedding adapter applied as a LoRA at run time, turns your question into a vector.</p>
-          <span class="tag live">Available</span>
-        </li>
-        <li>
-          <h3>Retrieve passages</h3>
-          <p>The vector is compared with 97 passages of the guide. The five closest are shown with their section and page.</p>
-          <span class="tag live">Available</span>
-        </li>
-        <li>
-          <h3>Generate an answer</h3>
-          <p>Thelivu-750M, with its answering adapter, writes a reply from those passages and cites each one it uses.</p>
-          <span class="tag live" id="generation-tag">Available</span>
-        </li>
-      </ol>
+      <figure class="howto" id="howto">
+        <div class="howto-steps" id="howto-steps">
+          <button type="button" data-step="0"><span>1</span>Chunk</button>
+          <button type="button" data-step="1"><span>2</span>Embed</button>
+          <button type="button" data-step="2"><span>3</span>Retrieve</button>
+          <button type="button" data-step="3"><span>4</span>Answer</button>
+        </div>
+        <svg viewBox="0 0 640 360" role="img" aria-label="A document is split into passages; each passage is turned into a vector by the embedding adapter and stored in an index; a question is turned into a vector and matched with the closest passages; the answering adapter writes an answer from them, citing each passage it uses.">
+<defs><marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="ahead"/></marker></defs>
+<g class="scene" data-scene="0">
+<g class="in"><rect x="40" y="62" width="170" height="272" rx="8" class="card"/><text x="56" y="88" class="t">Your document</text>
+<rect x="56" y="104" width="124" height="6" rx="3" class="line"/>
+<rect x="56" y="118" width="138" height="6" rx="3" class="line"/>
+<rect x="56" y="132" width="96" height="6" rx="3" class="line"/>
+<rect x="56" y="162" width="138" height="6" rx="3" class="line"/>
+<rect x="56" y="176" width="96" height="6" rx="3" class="line"/>
+<rect x="56" y="190" width="124" height="6" rx="3" class="line"/>
+<rect x="56" y="220" width="96" height="6" rx="3" class="line"/>
+<rect x="56" y="234" width="124" height="6" rx="3" class="line"/>
+<rect x="56" y="248" width="138" height="6" rx="3" class="line"/>
+<rect x="56" y="278" width="124" height="6" rx="3" class="line"/>
+<rect x="56" y="292" width="138" height="6" rx="3" class="line"/>
+<rect x="56" y="306" width="96" height="6" rx="3" class="line"/>
+</g>
+<rect class="in" x="49" y="97" width="152" height="48" rx="6" fill="#1556c4" fill-opacity=".09" stroke="#1556c4" stroke-width="1.5" style="--d:400ms"/>
+<rect class="in" x="49" y="155" width="152" height="48" rx="6" fill="#0e7c86" fill-opacity=".09" stroke="#0e7c86" stroke-width="1.5" style="--d:700ms"/>
+<rect class="in" x="49" y="213" width="152" height="48" rx="6" fill="#6b4fc8" fill-opacity=".09" stroke="#6b4fc8" stroke-width="1.5" style="--d:1000ms"/>
+<rect class="in" x="49" y="271" width="152" height="48" rx="6" fill="#b26a00" fill-opacity=".09" stroke="#b26a00" stroke-width="1.5" style="--d:1300ms"/>
+<path class="in arrow" d="M218 198 L286 198" marker-end="url(#ah)" style="--d:1600ms"/>
+<g class="in fly" style="--d:1800ms"><rect x="300" y="72" width="300" height="50" rx="9" class="card" stroke="#1556c4" stroke-width="1.5"/><rect x="314" y="86" width="22" height="22" rx="6" fill="#1556c4"/><text x="325.0" y="101.0" text-anchor="middle" class="b" font-size="11">1</text><text x="348" y="94" class="t" font-size="12">Getting started</text><rect x="348" y="103" width="210" height="5" rx="2.5" class="line"/></g>
+<g class="in fly" style="--d:2060ms"><rect x="300" y="136" width="300" height="50" rx="9" class="card" stroke="#0e7c86" stroke-width="1.5"/><rect x="314" y="150" width="22" height="22" rx="6" fill="#0e7c86"/><text x="325.0" y="165.0" text-anchor="middle" class="b" font-size="11">2</text><text x="348" y="158" class="t" font-size="12">Account security</text><rect x="348" y="167" width="180" height="5" rx="2.5" class="line"/></g>
+<g class="in fly" style="--d:2320ms"><rect x="300" y="200" width="300" height="50" rx="9" class="card" stroke="#6b4fc8" stroke-width="1.5"/><rect x="314" y="214" width="22" height="22" rx="6" fill="#6b4fc8"/><text x="325.0" y="229.0" text-anchor="middle" class="b" font-size="11">3</text><text x="348" y="222" class="t" font-size="12">Passwords</text><rect x="348" y="231" width="230" height="5" rx="2.5" class="line"/></g>
+<g class="in fly" style="--d:2580ms"><rect x="300" y="264" width="300" height="50" rx="9" class="card" stroke="#b26a00" stroke-width="1.5"/><rect x="314" y="278" width="22" height="22" rx="6" fill="#b26a00"/><text x="325.0" y="293.0" text-anchor="middle" class="b" font-size="11">4</text><text x="348" y="286" class="t" font-size="12">Billing and plans</text><rect x="348" y="295" width="160" height="5" rx="2.5" class="line"/></g>
+</g>
+<g class="scene" data-scene="1">
+<g class="in" style="--d:0ms"><rect x="30" y="80" width="152" height="40" rx="8" class="card"/><rect x="40" y="89" width="22" height="22" rx="6" fill="#1556c4"/><text x="51.0" y="104.0" text-anchor="middle" class="b" font-size="11">1</text><text x="70" y="104" class="t" font-size="11.5">Getting started</text></g>
+<g class="in" style="--d:90ms"><rect x="30" y="136" width="152" height="40" rx="8" class="card"/><rect x="40" y="145" width="22" height="22" rx="6" fill="#0e7c86"/><text x="51.0" y="160.0" text-anchor="middle" class="b" font-size="11">2</text><text x="70" y="160" class="t" font-size="11.5">Account security</text></g>
+<g class="in" style="--d:180ms"><rect x="30" y="192" width="152" height="40" rx="8" class="card"/><rect x="40" y="201" width="22" height="22" rx="6" fill="#6b4fc8"/><text x="51.0" y="216.0" text-anchor="middle" class="b" font-size="11">3</text><text x="70" y="216" class="t" font-size="11.5">Passwords</text></g>
+<g class="in" style="--d:270ms"><rect x="30" y="248" width="152" height="40" rx="8" class="card"/><rect x="40" y="257" width="22" height="22" rx="6" fill="#b26a00"/><text x="51.0" y="272.0" text-anchor="middle" class="b" font-size="11">4</text><text x="70" y="272" class="t" font-size="11.5">Billing and plans</text></g>
+<g class="in" style="--d:200ms"><rect x="250" y="132" width="136" height="96" rx="12" class="model"/><text x="318.0" y="174.0" text-anchor="middle" class="t">Thelivu-750M</text><rect x="262.0" y="184.0" width="112" height="22" rx="11" fill="#1556c4"/><text x="318.0" y="199.0" text-anchor="middle" class="b" font-size="10.5">Embedding adapter</text></g>
+<circle class="dot" cx="186" cy="100" r="4" fill="#1556c4" style="--d:500ms;--dx:62px;--dy:80px"/>
+<circle class="dot" cx="186" cy="156" r="4" fill="#0e7c86" style="--d:760ms;--dx:62px;--dy:24px"/>
+<circle class="dot" cx="186" cy="212" r="4" fill="#6b4fc8" style="--d:1020ms;--dx:62px;--dy:-32px"/>
+<circle class="dot" cx="186" cy="268" r="4" fill="#b26a00" style="--d:1280ms;--dx:62px;--dy:-88px"/>
+<g class="in" style="--d:300ms"><rect x="440" y="70" width="172" height="222" rx="10" class="card"/><text x="456" y="93" class="t" font-size="12">Vector index</text></g>
+<circle class="dot" cx="390" cy="180" r="4" fill="#1556c4" style="--d:1500ms;--dx:58px;--dy:-56px"/>
+<g class="in" style="--d:1900ms"><rect x="454" y="108" width="22" height="22" rx="6" fill="#1556c4"/><text x="465.0" y="123.0" text-anchor="middle" class="b" font-size="11">1</text><rect x="484" y="108" width="12" height="22" rx="3" fill="#1556c4" fill-opacity="0.9"/><rect x="499" y="108" width="12" height="22" rx="3" fill="#1556c4" fill-opacity="0.3"/><rect x="514" y="108" width="12" height="22" rx="3" fill="#1556c4" fill-opacity="0.6"/><rect x="529" y="108" width="12" height="22" rx="3" fill="#1556c4" fill-opacity="0.2"/><rect x="544" y="108" width="12" height="22" rx="3" fill="#1556c4" fill-opacity="0.8"/><rect x="559" y="108" width="12" height="22" rx="3" fill="#1556c4" fill-opacity="0.4"/><rect x="574" y="108" width="12" height="22" rx="3" fill="#1556c4" fill-opacity="0.7"/><rect x="589" y="108" width="12" height="22" rx="3" fill="#1556c4" fill-opacity="0.5"/></g>
+<circle class="dot" cx="390" cy="180" r="4" fill="#0e7c86" style="--d:1830ms;--dx:58px;--dy:-10px"/>
+<g class="in" style="--d:2230ms"><rect x="454" y="154" width="22" height="22" rx="6" fill="#0e7c86"/><text x="465.0" y="169.0" text-anchor="middle" class="b" font-size="11">2</text><rect x="484" y="154" width="12" height="22" rx="3" fill="#0e7c86" fill-opacity="0.4"/><rect x="499" y="154" width="12" height="22" rx="3" fill="#0e7c86" fill-opacity="0.8"/><rect x="514" y="154" width="12" height="22" rx="3" fill="#0e7c86" fill-opacity="0.3"/><rect x="529" y="154" width="12" height="22" rx="3" fill="#0e7c86" fill-opacity="0.9"/><rect x="544" y="154" width="12" height="22" rx="3" fill="#0e7c86" fill-opacity="0.2"/><rect x="559" y="154" width="12" height="22" rx="3" fill="#0e7c86" fill-opacity="0.6"/><rect x="574" y="154" width="12" height="22" rx="3" fill="#0e7c86" fill-opacity="0.5"/><rect x="589" y="154" width="12" height="22" rx="3" fill="#0e7c86" fill-opacity="0.7"/></g>
+<circle class="dot" cx="390" cy="180" r="4" fill="#6b4fc8" style="--d:2160ms;--dx:58px;--dy:36px"/>
+<g class="in" style="--d:2560ms"><rect x="454" y="200" width="22" height="22" rx="6" fill="#6b4fc8"/><text x="465.0" y="215.0" text-anchor="middle" class="b" font-size="11">3</text><rect x="484" y="200" width="12" height="22" rx="3" fill="#6b4fc8" fill-opacity="0.6"/><rect x="499" y="200" width="12" height="22" rx="3" fill="#6b4fc8" fill-opacity="0.5"/><rect x="514" y="200" width="12" height="22" rx="3" fill="#6b4fc8" fill-opacity="0.9"/><rect x="529" y="200" width="12" height="22" rx="3" fill="#6b4fc8" fill-opacity="0.3"/><rect x="544" y="200" width="12" height="22" rx="3" fill="#6b4fc8" fill-opacity="0.7"/><rect x="559" y="200" width="12" height="22" rx="3" fill="#6b4fc8" fill-opacity="0.2"/><rect x="574" y="200" width="12" height="22" rx="3" fill="#6b4fc8" fill-opacity="0.8"/><rect x="589" y="200" width="12" height="22" rx="3" fill="#6b4fc8" fill-opacity="0.4"/></g>
+<circle class="dot" cx="390" cy="180" r="4" fill="#b26a00" style="--d:2490ms;--dx:58px;--dy:82px"/>
+<g class="in" style="--d:2890ms"><rect x="454" y="246" width="22" height="22" rx="6" fill="#b26a00"/><text x="465.0" y="261.0" text-anchor="middle" class="b" font-size="11">4</text><rect x="484" y="246" width="12" height="22" rx="3" fill="#b26a00" fill-opacity="0.2"/><rect x="499" y="246" width="12" height="22" rx="3" fill="#b26a00" fill-opacity="0.7"/><rect x="514" y="246" width="12" height="22" rx="3" fill="#b26a00" fill-opacity="0.4"/><rect x="529" y="246" width="12" height="22" rx="3" fill="#b26a00" fill-opacity="0.6"/><rect x="544" y="246" width="12" height="22" rx="3" fill="#b26a00" fill-opacity="0.3"/><rect x="559" y="246" width="12" height="22" rx="3" fill="#b26a00" fill-opacity="0.9"/><rect x="574" y="246" width="12" height="22" rx="3" fill="#b26a00" fill-opacity="0.4"/><rect x="589" y="246" width="12" height="22" rx="3" fill="#b26a00" fill-opacity="0.8"/></g>
+<text class="in note" x="526" y="316" text-anchor="middle" style="--d:3300ms">Built once, ahead of time</text>
+</g>
+<g class="scene" data-scene="2">
+<g class="in"><rect x="34" y="70" width="262" height="44" rx="22" class="card ask"/><text x="56" y="97" class="t" font-size="13" font-weight="500">How do I reset my password?</text></g>
+<path class="in arrow" d="M165 118 L165 140" marker-end="url(#ah)" style="--d:500ms"/>
+<g class="in" style="--d:600ms"><rect x="34" y="144" width="262" height="40" rx="10" class="model"/><text x="165" y="168" text-anchor="middle" class="t" font-size="11.5">Thelivu-750M + Embedding adapter</text></g>
+<text class="in note" x="34" y="214" style="--d:1000ms">Question vector</text>
+<rect class="in" x="34" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.5" style="--d:1100ms"/>
+<rect class="in" x="56" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.8" style="--d:1140ms"/>
+<rect class="in" x="78" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.3" style="--d:1180ms"/>
+<rect class="in" x="100" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.9" style="--d:1220ms"/>
+<rect class="in" x="122" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.6" style="--d:1260ms"/>
+<rect class="in" x="144" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.2" style="--d:1300ms"/>
+<rect class="in" x="166" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.7" style="--d:1340ms"/>
+<rect class="in" x="188" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.9" style="--d:1380ms"/>
+<rect class="in" x="210" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.4" style="--d:1420ms"/>
+<rect class="in" x="232" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.6" style="--d:1460ms"/>
+<rect class="in" x="254" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.3" style="--d:1500ms"/>
+<rect class="in" x="276" y="222" width="18" height="24" rx="3" fill="#1556c4" fill-opacity="0.8" style="--d:1540ms"/>
+<path class="in arrow" d="M300 230 L326 200" marker-end="url(#ah)" style="--d:1600ms"/>
+<g class="in" style="--d:1500ms"><rect x="332" y="62" width="280" height="248" rx="10" class="card"/><text x="348" y="86" class="t" font-size="12">Closest passages</text><text x="596" y="86" text-anchor="end" class="note">similarity</text></g>
+<g class="in pick" style="--d:1900ms"><rect x="342" y="100" width="260" height="40" rx="8" class="hit"/><rect x="352" y="109" width="22" height="22" rx="6" fill="#6b4fc8"/><text x="363.0" y="124.0" text-anchor="middle" class="b" font-size="11">3</text><text x="384" y="124" class="t" font-size="11.5">Passwords</text><rect x="500" y="118" width="58" height="5" rx="2.5" class="line"/><rect x="500" y="118" width="49" height="5" rx="2.5" fill="#1556c4"/><text x="594" y="124" text-anchor="end" class="num">0.84</text></g>
+<g class="in pick" style="--d:2140ms"><rect x="342" y="150" width="260" height="40" rx="8" class="hit"/><rect x="352" y="159" width="22" height="22" rx="6" fill="#0e7c86"/><text x="363.0" y="174.0" text-anchor="middle" class="b" font-size="11">2</text><text x="384" y="174" class="t" font-size="11.5">Account security</text><rect x="500" y="168" width="58" height="5" rx="2.5" class="line"/><rect x="500" y="168" width="41" height="5" rx="2.5" fill="#1556c4"/><text x="594" y="174" text-anchor="end" class="num">0.71</text></g>
+<g class="in" style="--d:2380ms"><rect x="342" y="200" width="260" height="40" rx="8" class="miss"/><rect x="352" y="209" width="22" height="22" rx="6" fill="#1556c4"/><text x="363.0" y="224.0" text-anchor="middle" class="b" font-size="11">1</text><text x="384" y="224" class="t" font-size="11.5">Getting started</text><rect x="500" y="218" width="58" height="5" rx="2.5" class="line"/><rect x="500" y="218" width="13" height="5" rx="2.5" fill="#1556c4"/><text x="594" y="224" text-anchor="end" class="num">0.22</text></g>
+<g class="in" style="--d:2620ms"><rect x="342" y="250" width="260" height="40" rx="8" class="miss"/><rect x="352" y="259" width="22" height="22" rx="6" fill="#b26a00"/><text x="363.0" y="274.0" text-anchor="middle" class="b" font-size="11">4</text><text x="384" y="274" class="t" font-size="11.5">Billing and plans</text><rect x="500" y="268" width="58" height="5" rx="2.5" class="line"/><rect x="500" y="268" width="5" height="5" rx="2.5" fill="#1556c4"/><text x="594" y="274" text-anchor="end" class="num">0.09</text></g>
+</g>
+<g class="scene" data-scene="3">
+<g class="in"><rect x="26" y="70" width="210" height="36" rx="18" class="card ask"/><text x="44" y="92" class="t" font-size="11.5" font-weight="500">How do I reset my password?</text></g>
+<g class="in" style="--d:250ms"><rect x="26" y="122" width="210" height="40" rx="8" class="card"/><rect x="36" y="131" width="22" height="22" rx="6" fill="#6b4fc8"/><text x="47.0" y="146.0" text-anchor="middle" class="b" font-size="11">3</text><text x="66" y="146" class="t" font-size="11.5">Passwords</text></g>
+<g class="in" style="--d:450ms"><rect x="26" y="172" width="210" height="40" rx="8" class="card"/><rect x="36" y="181" width="22" height="22" rx="6" fill="#0e7c86"/><text x="47.0" y="196.0" text-anchor="middle" class="b" font-size="11">2</text><text x="66" y="196" class="t" font-size="11.5">Account security</text></g>
+<path class="in arrow" d="M240 170 L256 170" marker-end="url(#ah)" style="--d:700ms"/>
+<g class="in" style="--d:800ms"><rect x="260" y="122" width="124" height="96" rx="12" class="model"/><text x="322.0" y="164.0" text-anchor="middle" class="t">Thelivu-750M</text><rect x="266.0" y="174.0" width="112" height="22" rx="11" fill="#11724a"/><text x="322.0" y="189.0" text-anchor="middle" class="b" font-size="10.5">Answering adapter</text></g>
+<path class="in arrow" d="M388 170 L402 170" marker-end="url(#ah)" style="--d:1300ms"/>
+<g class="in" style="--d:1300ms"><rect x="406" y="62" width="220" height="248" rx="10" class="answer"/><text x="422" y="86" class="t" font-size="12">Answer</text></g>
+<g class="in" style="--d:1800ms"><text x="422" y="116" class="t" font-size="11" font-weight="600">To reset your password:</text></g>
+<g class="in" style="--d:2350ms"><text x="422" y="146" class="t" font-size="11" font-weight="400">1. Open Account › Security</text><rect x="598" y="133" width="20" height="18" rx="5" fill="#0e7c86"/><text x="608" y="146" text-anchor="middle" class="b" font-size="10.5">2</text></g>
+<g class="in" style="--d:2900ms"><text x="422" y="176" class="t" font-size="11" font-weight="400">2. Select Reset password</text><rect x="598" y="163" width="20" height="18" rx="5" fill="#6b4fc8"/><text x="608" y="176" text-anchor="middle" class="b" font-size="10.5">3</text></g>
+<g class="in" style="--d:3450ms"><text x="422" y="206" class="t" font-size="11" font-weight="400">3. Follow the emailed link</text><rect x="598" y="193" width="20" height="18" rx="5" fill="#6b4fc8"/><text x="608" y="206" text-anchor="middle" class="b" font-size="10.5">3</text></g>
+<text class="in note" x="422" y="294" style="--d:4200ms">Each number links to its passage</text>
+</g>
+        </svg>
+        <figcaption>
+          <p><strong id="howto-title">Split the document into passages</strong><span id="howto-text">The document is cut into short passages of whole sentences.</span></p>
+          <button type="button" class="howto-pause" id="howto-pause" aria-label="Pause the animation">Pause</button>
+        </figcaption>
+      </figure>
     </div>
 
     <aside class="panel source" aria-labelledby="source-title">

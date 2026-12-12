@@ -78,15 +78,7 @@ main > section { margin-bottom: 40px; }
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 22px 24px; }
 
 .overview { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 24px; align-items: start; }
-.flow { list-style: none; margin: 14px 0 0; padding: 0; counter-reset: step; }
-.flow li { counter-increment: step; position: relative; padding: 0 0 20px 46px; }
-.flow li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--line-strong); background: var(--surface); display: grid; place-items: center; font-size: 13px; font-weight: 600; color: var(--accent); }
-.flow li:not(:last-child)::after { content: ''; position: absolute; left: 15px; top: 34px; bottom: 4px; width: 1px; background: var(--line-strong); }
-.flow p { color: var(--muted); margin-bottom: 6px; }
 
-.tag { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 20px; padding: 1px 10px; }
-.tag.live { color: var(--ok); background: var(--ok-soft); }
-.tag.soon { color: var(--warn); background: var(--warn-soft); }
 
 .source h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 .doc-title { font-size: 18px; font-weight: 650; line-height: 1.35; margin-bottom: 14px; }
@@ -224,3 +216,54 @@ dialog form { text-align: right; margin-bottom: 8px; }
   html { scroll-behavior: auto; }
   *, *::before, *::after { animation: none !important; }
 }
+
+/* "How it works": an SVG animation played like a silent, looping video (js/howto.js). */
+.howto { margin: 12px 0 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); overflow: hidden; }
+.howto-steps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; padding: 12px 14px 0; }
+.howto-steps button { position: relative; display: flex; align-items: center; gap: 7px; padding: 0 0 10px; border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 600; text-align: left; }
+.howto-steps button span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; border: 1px solid var(--line-strong); font-size: 11px; }
+.howto-steps button::before, .howto-steps button::after { content: ''; position: absolute; left: 0; bottom: 0; height: 3px; border-radius: 3px; }
+.howto-steps button::before { right: 0; background: var(--line); }
+.howto-steps button::after { width: 0; background: var(--accent); }
+.howto-steps button.seen::after { width: 100%; }
+.howto-steps button.active { color: var(--ink); }
+.howto-steps button.active span, .howto-steps button.seen span { border-color: var(--accent); background: var(--accent); color: #fff; }
+.howto-steps button.active::after { animation: howto-progress var(--t, 5s) linear forwards; }
+.howto.paused .howto-steps button.active::after { animation-play-state: paused; }
+.howto svg { display: block; width: 100%; height: auto; font-family: 'Inter', system-ui, sans-serif; }
+.howto figcaption { display: flex; align-items: flex-start; gap: 12px; padding: 10px 14px 12px; border-top: 1px solid var(--line); background: var(--page); }
+.howto figcaption p { flex: 1; margin: 0; font-size: 13px; color: var(--muted); }
+.howto figcaption strong { display: block; color: var(--ink); font-size: 14px; }
+.howto-pause { flex: none; padding: 3px 12px; border: 1px solid var(--line-strong); border-radius: 20px; background: var(--surface); color: var(--ink); font-size: 12px; font-weight: 600; }
+.howto .card { fill: var(--surface); stroke: var(--line-strong); }
+.howto .ask { stroke: var(--accent); stroke-width: 1.5; }
+.howto .model { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.howto .answer { fill: var(--accent-soft); stroke: #b9cdf0; }
+.howto .hit { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.howto .miss { fill: var(--page); stroke: var(--line); }
+.howto .line { fill: var(--line); }
+.howto .t { fill: var(--ink); font-size: 13px; font-weight: 600; }
+.howto .b { fill: #fff; font-weight: 700; }
+.howto .note { fill: var(--muted); font-size: 11px; }
+.howto .num { fill: var(--ink); font: 500 11px var(--mono); }
+.howto .arrow { fill: none; stroke: var(--line-strong); stroke-width: 1.5; }
+.howto .ahead { fill: var(--line-strong); }
+.howto .scene { opacity: 0; visibility: hidden; transition: opacity 0.45s, visibility 0s 0.45s; }
+.howto .scene.on { opacity: 1; visibility: visible; transition: opacity 0.45s; }
+.howto .in, .howto .dot { transform-box: fill-box; transform-origin: center; }
+.howto .fly { transform-origin: left center; }
+.howto .dot { opacity: 0; }
+.howto .scene.on .in { animation: howto-rise 0.5s var(--d, 0ms) both cubic-bezier(0.2, 0.7, 0.2, 1); }
+.howto .scene.on .fly { animation-name: howto-fly; animation-duration: 0.7s; }
+.howto .scene.on .dot { animation: howto-travel 0.9s var(--d, 0ms) both ease-in-out; }
+.howto.paused .scene.on .in, .howto.paused .scene.on .dot { animation-play-state: paused; }
+@keyframes howto-rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes howto-fly { from { opacity: 0; transform: translate(-240px, 36px) scale(0.55); } to { opacity: 1; transform: none; } }
+@keyframes howto-travel { 0% { opacity: 0; transform: none; } 15%, 85% { opacity: 1; } 100% { opacity: 0; transform: translate(var(--dx), var(--dy)); } }
+@keyframes howto-progress { to { width: 100%; } }
+@media (prefers-reduced-motion: reduce) {
+  .howto .scene, .howto .scene.on { transition: none; }
+  .howto .scene.on .in, .howto .scene.on .dot, .howto-steps button.active::after { animation: none; }
+  .howto-steps button.active::after { width: 100%; }
+}
+@media (max-width: 520px) { .howto-steps button { font-size: 12px; gap: 5px; } }

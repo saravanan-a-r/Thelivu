@@ -18,7 +18,7 @@ let bootFiles = files.filter((file) => file.startup); // loaded with the page
 const modelFiles = files.filter((file) => !file.startup); // loaded by the button
 const groups = downloadGroups(); // one table row per model or adapter
 const bytesOf = (list) => list.reduce((sum, file) => sum + file.bytes, 0);
-const OUTSIDE_QUESTION = 'How do I set up single sign-on?'; // not covered by the guide
+const OUTSIDE_QUESTION = 'How do I issue a refund to a customer?'; // not covered by the guide
 
 let worker;
 let catalogue;
@@ -423,10 +423,6 @@ function handle(data) {
 async function main() {
   await isolate();
   buildComponentTable();
-  if (CONFIG.answering) {
-    $('generation-tag').textContent = 'Available';
-    $('generation-tag').className = 'tag live';
-  }
   $('reader').onclose = () => $('reader-frame').replaceChildren();
   $('boot-retry').onclick = () => location.reload();
 
