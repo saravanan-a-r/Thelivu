@@ -1,30 +1,118 @@
-(function(){
-  var root=document.documentElement,KEY='theme';
-  function store(v){try{if(v)localStorage.setItem(KEY,v);else localStorage.removeItem(KEY)}catch(e){}}
-  function saved(){try{return localStorage.getItem(KEY)}catch(e){return null}}
-  var s=saved(); if(s==='light'||s==='dark')root.setAttribute('data-theme',s);
-  function isDark(){var t=root.getAttribute('data-theme');return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches}
-  var tb=document.getElementById('themeBtn');
-  function label(){tb.querySelector('span').textContent=isDark()?'Light':'Dark';tb.setAttribute('aria-label','Switch to '+(isDark()?'light':'dark')+' theme')}
-  tb.addEventListener('click',function(){var n=isDark()?'light':'dark';root.setAttribute('data-theme',n);store(n);label()});
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change',label);label();
+// Site chrome for the report pages: the light/dark theme switch, the contents menu on small
+// screens, the current-section label and reading progress in the top bar, and "back to top".
+// Loaded at the end of the body, after the page's own scripts.
+(function () {
+  'use strict';
 
-  var body=document.body,mb=document.getElementById('menuBtn');
-  mb.addEventListener('click',function(){var o=body.classList.toggle('menu');mb.setAttribute('aria-expanded',o)});
-  document.querySelectorAll('.toc a').forEach(function(a){a.addEventListener('click',function(){body.classList.remove('menu');mb.setAttribute('aria-expanded','false')})});
-  addEventListener('keydown',function(e){if(e.key==='Escape')body.classList.remove('menu')});
+  var root = document.documentElement;
+  var body = document.body;
+  var byId = function (id) { return document.getElementById(id); };
 
-  var links=[].slice.call(document.querySelectorAll('.toc a')),secs=links.map(function(a){return document.querySelector(a.getAttribute('href'))});
-  var now=document.getElementById('now'),bar=document.getElementById('progress'),top=document.getElementById('top'),tick=false;
-  function update(){
-    tick=false;var y=scrollY,h=document.documentElement.scrollHeight-innerHeight,cur=0;
-    bar.style.transform='scaleX('+(h>0?Math.min(1,y/h):0)+')';
-    for(var i=0;i<secs.length;i++){if(secs[i]&&secs[i].getBoundingClientRect().top<120)cur=i}
-    links.forEach(function(a,i){a.classList.toggle('on',i===cur);if(i===cur)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')});
-    now.textContent=links[cur]?links[cur].textContent:'';
-    top.classList.toggle('show',y>900);
+  // ---------------------------------------------------------------- theme
+  // An explicit choice is kept in localStorage; without one the page follows the system setting.
+  var THEME_KEY = 'theme';
+  var darkScheme = matchMedia('(prefers-color-scheme: dark)');
+
+  function storeTheme(value) {
+    try {
+      if (value) localStorage.setItem(THEME_KEY, value);
+      else localStorage.removeItem(THEME_KEY);
+    } catch (e) { /* storage blocked: the choice lasts for this page only */ }
   }
-  addEventListener('scroll',function(){if(!tick){tick=true;requestAnimationFrame(update)}},{passive:true});
-  addEventListener('resize',update);update();
-  top.addEventListener('click',function(){scrollTo({top:0})});
+
+  function savedTheme() {
+    try {
+      return localStorage.getItem(THEME_KEY);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function isDark() {
+    var theme = root.getAttribute('data-theme');
+    return theme ? theme === 'dark' : darkScheme.matches;
+  }
+
+  function setUpTheme() {
+    var saved = savedTheme();
+    if (saved === 'light' || saved === 'dark') root.setAttribute('data-theme', saved);
+
+    var button = byId('themeBtn');
+    function label() {
+      button.querySelector('span').textContent = isDark() ? 'Light' : 'Dark';
+      button.setAttribute('aria-label', 'Switch to ' + (isDark() ? 'light' : 'dark') + ' theme');
+    }
+    button.addEventListener('click', function () {
+      var next = isDark() ? 'light' : 'dark';
+      root.setAttribute('data-theme', next);
+      storeTheme(next);
+      label();
+    });
+    darkScheme.addEventListener('change', label);
+    label();
+  }
+
+  // ---------------------------------------------------------------- contents menu (small screens)
+  function setUpMenu() {
+    var button = byId('menuBtn');
+    function close() {
+      body.classList.remove('menu');
+      button.setAttribute('aria-expanded', 'false');
+    }
+    button.addEventListener('click', function () {
+      var open = body.classList.toggle('menu');
+      button.setAttribute('aria-expanded', open);
+    });
+    document.querySelectorAll('.toc a').forEach(function (link) {
+      link.addEventListener('click', close);
+    });
+    addEventListener('keydown', function (event) {
+      if (event.key === 'Escape') body.classList.remove('menu');
+    });
+  }
+
+  // ---------------------------------------------------------------- reading position
+  var SECTION_OFFSET = 120; // a section is current once its top is this close to the top of the window
+  var SHOW_TOP_AFTER = 900; // px scrolled before "back to top" appears
+
+  function setUpReadingPosition() {
+    var links = [].slice.call(document.querySelectorAll('.toc a'));
+    var sections = links.map(function (link) { return document.querySelector(link.getAttribute('href')); });
+    var now = byId('now');
+    var bar = byId('progress');
+    var top = byId('top');
+    var pending = false;
+
+    function update() {
+      pending = false;
+      var y = scrollY;
+      var height = document.documentElement.scrollHeight - innerHeight;
+      var current = 0;
+      bar.style.transform = 'scaleX(' + (height > 0 ? Math.min(1, y / height) : 0) + ')';
+      for (var i = 0; i < sections.length; i++) {
+        if (sections[i] && sections[i].getBoundingClientRect().top < SECTION_OFFSET) current = i;
+      }
+      links.forEach(function (link, i) {
+        link.classList.toggle('on', i === current);
+        if (i === current) link.setAttribute('aria-current', 'true');
+        else link.removeAttribute('aria-current');
+      });
+      now.textContent = links[current] ? links[current].textContent : '';
+      top.classList.toggle('show', y > SHOW_TOP_AFTER);
+    }
+
+    addEventListener('scroll', function () {
+      if (!pending) {
+        pending = true;
+        requestAnimationFrame(update);
+      }
+    }, { passive: true });
+    addEventListener('resize', update);
+    update();
+    top.addEventListener('click', function () { scrollTo({ top: 0 }); });
+  }
+
+  setUpTheme();
+  setUpMenu();
+  setUpReadingPosition();
 })();
