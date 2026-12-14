@@ -8,6 +8,9 @@ import { cleanAnswer } from '../js/lib/answer.js';
 import { meanPool, readCatalogue, search } from '../js/lib/catalogue.js';
 import { answerInput, escapeText, unescapeText } from '../js/lib/prompt.js';
 import { Tokenizer } from '../js/lib/tokenizer.js';
+import { citationParts } from '../js/lib/citations.js';
+import { megabytes, seconds } from '../js/lib/format.js';
+import { argmaxLast, greedyDecode } from '../js/lib/generate.js';
 
 const file = readFileSync(new URL('../data/catalogue.trag', import.meta.url));
 const catalogue = readCatalogue(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
@@ -107,4 +110,63 @@ test('cleanAnswer keeps parallel lines that differ in what matters, and correct 
   assert.equal(cleanAnswer(parallel), parallel);
   const plain = 'You can add up to 10 users at a time [1]. Your edition sets the maximum [1].';
   assert.equal(cleanAnswer(plain), plain);
+});
+
+test('sizes and durations are written as on the page', () => {
+  assert.equal(megabytes(4_200_000), '4.2 MB');
+  assert.equal(megabytes(395_284_319), '395 MB');
+  assert.equal(seconds(3.24), '3.2 ms');
+  assert.equal(seconds(417.4), '417 ms');
+  assert.equal(seconds(1534), '1.5 s');
+});
+
+test('only the numbers of retrieved passages are citations', () => {
+  assert.deepEqual(citationParts('Open Settings [1]. Then [7] or [0], see [5].', 5), [
+    { text: 'Open Settings ' }, { cite: 1 }, { text: '. Then ' }, { text: '[7]' }, { text: ' or ' }, { text: '[0]' }, { text: ', see ' }, { cite: 5 }, { text: '.' },
+  ]);
+  assert.deepEqual(citationParts('No citations [12].', 5), [{ text: 'No citations [12].' }]);
+});
+
+test('argmax reads the last position and keeps the first of equal values', () => {
+  assert.equal(argmaxLast(Float32Array.from([9, 9, 9, 0, 2, 2, 1]), 4), 1);
+  assert.equal(argmaxLast(Float32Array.from([5, 1, 5]), 3), 0);
+});
+
+/** A stand-in for ONNX Runtime and the decoder: it writes the token sequence it is given. */
+function fakeDecoder(script) {
+  const disposed = [];
+  class Tensor {
+    constructor(type, data, dims) {
+      Object.assign(this, { type, data, dims });
+    }
+    dispose() {
+      disposed.push(this);
+    }
+  }
+  let step = 0;
+  const decoder = {
+    async run(feeds) {
+      assert.ok('past_key.0' in feeds && 'cross_key.0' in feeds);
+      const logits = new Float32Array(4);
+      logits[script[step++]] = 1;
+      return { logits: new Tensor('float32', logits, [1, 1, 4]), 'present_key.0': new Tensor(), 'present_value.0': new Tensor() };
+    },
+  };
+  return { ort: { Tensor }, decoder, disposed };
+}
+
+test('greedy decoding stops at the end token and frees every cache tensor', async () => {
+  const { ort, decoder, disposed } = fakeDecoder([2, 3, 1, 2]);
+  const seen = [];
+  const run = { ort, decoder, lora: null, memory: { 'cross_key.0': null }, mask: null, eos: 1, shape: { layers: 1, heads: 1, headDim: 1 } };
+  const result = await greedyDecode({ ...run, maxTokens: 10, onToken: (written) => seen.push([...written]) });
+  assert.deepEqual(result, { written: [2, 3], finished: true });
+  assert.deepEqual(seen, [[2], [2, 3]]);
+  assert.equal(disposed.length, 2 * 4); // the empty start cache, then the cache of each of the three steps
+});
+
+test('greedy decoding stops at the token limit unfinished', async () => {
+  const { ort, decoder } = fakeDecoder([2, 2, 2, 2]);
+  const run = { ort, decoder, lora: null, memory: { 'cross_key.0': null }, mask: null, eos: 1, shape: { layers: 1, heads: 1, headDim: 1 } };
+  assert.deepEqual(await greedyDecode({ ...run, maxTokens: 3, onToken: () => {} }), { written: [2, 2, 2], finished: false });
 });
