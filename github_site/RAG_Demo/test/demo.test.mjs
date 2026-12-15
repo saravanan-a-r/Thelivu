@@ -11,6 +11,7 @@ import { Tokenizer } from '../js/lib/tokenizer.js';
 import { citationParts } from '../js/lib/citations.js';
 import { megabytes, seconds } from '../js/lib/format.js';
 import { argmaxLast, greedyDecode } from '../js/lib/generate.js';
+import { EVENT, REQUEST } from '../js/protocol.js';
 
 const file = readFileSync(new URL('../data/catalogue.trag', import.meta.url));
 const catalogue = readCatalogue(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
@@ -169,4 +170,13 @@ test('greedy decoding stops at the token limit unfinished', async () => {
   const { ort, decoder } = fakeDecoder([2, 2, 2, 2]);
   const run = { ort, decoder, lora: null, memory: { 'cross_key.0': null }, mask: null, eos: 1, shape: { layers: 1, heads: 1, headDim: 1 } };
   assert.deepEqual(await greedyDecode({ ...run, maxTokens: 3, onToken: () => {} }), { written: [2, 2, 2], finished: false });
+});
+
+test('the page and the worker share one message protocol', () => {
+  const page = readFileSync(new URL('../js/app.js', import.meta.url), 'utf8');
+  const worker = readFileSync(new URL('../js/worker.js', import.meta.url), 'utf8');
+  assert.equal(new Set(Object.values(EVENT)).size, Object.keys(EVENT).length);
+  for (const type of Object.keys(REQUEST)) assert.ok(page.includes(`REQUEST.${type}`) && worker.includes(`REQUEST.${type}`), type);
+  for (const type of Object.keys(EVENT)) assert.ok(worker.includes(`EVENT.${type}`), type);
+  assert.doesNotMatch(page + worker, /type: '(?!module')/); // every message type comes from protocol.js
 });
