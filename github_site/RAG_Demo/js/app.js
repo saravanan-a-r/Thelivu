@@ -8,10 +8,9 @@ import { EVENT, REQUEST } from './protocol.js';
 import { bootScreen } from './ui/boot.js';
 import { byId, element } from './ui/dom.js';
 import { DownloadPanel } from './ui/downloads.js';
-import { setUpReader } from './ui/reader.js';
 import { answerBody, answerPanel, appendNote, showError, showPassages, stage, startResult, writeInto } from './ui/results.js';
 
-const OUTSIDE_QUESTION = 'How do I issue a refund to a customer?'; // not covered by the guide
+const OUTSIDE_QUESTION = 'How do I issue a refund to a customer?'; // not covered by the manual
 const ISOLATION_WAIT_MS = 4000;
 
 const downloads = new DownloadPanel();
@@ -97,7 +96,7 @@ function ready(data) {
 function exampleButton(question) {
   const button = element('button', 'example', question);
   button.type = 'button';
-  if (question === OUTSIDE_QUESTION) button.append(element('small', '', 'not in the guide'));
+  if (question === OUTSIDE_QUESTION) button.append(element('small', '', 'not in the manual'));
   button.onclick = () => {
     byId('question').value = question;
     ask(question);
@@ -140,7 +139,7 @@ function showAnswer(data) {
     answerPanel(
       'Answer generation is not available yet',
       '',
-      `The answering adapter is still in training. The passages on the right come straight from the guide; the closest one is from “${section}”.`,
+      `The answering adapter is still in training. The passages on the right come straight from the manual; the closest one is from “${section}”.`,
       true,
     );
   }
@@ -208,7 +207,6 @@ function handleAnswerEvent(data) {
 async function main() {
   await isolate();
   downloads.buildTable();
-  setUpReader();
   bootScreen.onRetry(() => location.reload());
 
   if (!('Worker' in window) || !('WebAssembly' in window)) {

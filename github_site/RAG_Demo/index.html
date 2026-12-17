@@ -48,7 +48,7 @@
       <aside class="about">
         <h2>Why it runs in your browser</h2>
         <p>A production deployment would typically store passage vectors in a vector database and serve the model from a backend.</p>
-        <p>For this demo, I’ve taken a slightly unconventional approach: everything runs on your device. The guide is chunked and
+        <p>For this demo, I’ve taken a slightly unconventional approach: everything runs on your device. The manual is chunked and
           embedded in advance, and both the model and search run entirely in your browser.</p>
         <p>Please bear with the speed. I wanted to demonstrate the potential of this model, not the potential of my hosting bill.
           So the entire infrastructure budget went into buying absolutely nothing. 😄</p>
@@ -158,8 +158,9 @@
 
     <aside class="panel source" aria-labelledby="source-title">
       <h2 id="source-title">Knowledge source</h2>
-      <p class="doc-title">Salesforce<span>Get Started with Sales Cloud · 27 pages</span></p>
-      <a class="button secondary" id="open-pdf" href="https://resources.docs.salesforce.com/264/latest/en-us/sfdc/pdf/smb_sales_impl_guide.pdf" target="_blank" rel="noopener">View PDF ↗</a>
+      <p class="doc-title">Nextcloud User Manual<span>Nextcloud 35 · 77 pages</span></p>
+      <a class="button secondary" href="https://docs.nextcloud.com/server/35/user_manual/en/" target="_blank" rel="noopener">Open the manual ↗</a>
+      <p class="credit">The <a href="https://github.com/nextcloud/documentation/tree/a841db94d817021d0d4dcad3f5fe9c6cd27452b9/user_manual" target="_blank" rel="noopener">Nextcloud User Manual</a> by Nextcloud GmbH and Nextcloud contributors, licensed under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>. Split into passages for this demo; the text is otherwise unchanged apart from removed images and formatting.</p>
     </aside>
   </section>
 
@@ -195,10 +196,10 @@
   </section>
 
   <section class="ask-section" id="ask-section" aria-labelledby="ask-title" hidden>
-    <h2 id="ask-title">Step 2. Ask a question about the guide</h2>
+    <h2 id="ask-title">Step 2. Ask a question about the manual</h2>
     <form id="ask" class="panel ask">
       <label for="question" class="sr-only">Your question</label>
-      <textarea id="question" rows="3" maxlength="300" placeholder="For example: How do I add several users at once?"></textarea>
+      <textarea id="question" rows="3" maxlength="300" placeholder="For example: How do I share a folder with a public link?"></textarea>
       <div class="ask-foot">
         <button class="button" id="send" type="submit">Ask</button>
       </div>
@@ -225,7 +226,7 @@
           <span>Top 5 · cosine similarity</span>
         </div>
         <ol id="passages" class="passages"></ol>
-        <p class="note" id="passages-note" hidden>The closest passages are always returned, even when the guide does not cover the question.</p>
+        <p class="note" id="passages-note" hidden>The closest passages are always returned, even when the manual does not cover the question.</p>
       </section>
     </div>
   </section>
@@ -240,17 +241,17 @@
           <div><dt>Retrieval</dt><dd>Thelivu-750M-Embedding (LoRA, rank 32)</dd></div>
           <div><dt>Answering</dt><dd>Thelivu-750M-Answering (LoRA, rank 16), greedy, up to 512 tokens</dd></div>
           <div><dt>Runtime</dt><dd>ONNX Runtime Web 1.31: WebGPU, or the CPU without it</dd></div>
-          <div><dt>Chunking</dt><dd>Whole sentences, up to 128 tokens, no overlap</dd></div>
+          <div><dt>Chunking</dt><dd>Whole sentences within one section, up to 256 tokens, no overlap</dd></div>
           <div><dt>Search</dt><dd>Exact cosine similarity in the browser</dd></div>
         </dl>
       </div>
       <div class="panel">
-        <h3>Retrieval quality on this guide</h3>
+        <h3>Retrieval quality on this manual</h3>
         <div class="scores">
-          <p><strong>93%</strong><span>right passage in the top 5</span></p>
-          <p><strong>60%</strong><span>right passage ranked first</span></p>
+          <p><strong>91%</strong><span>right passage in the top 5</span></p>
+          <p><strong>66%</strong><span>right passage ranked first</span></p>
         </div>
-        <p>Measured on 96 questions written for this guide while building the demo. It is an indication, not an independent benchmark.</p>
+        <p>Measured on 140 questions written for this manual while building the demo. It is an indication, not an independent benchmark.</p>
       </div>
       <div class="panel">
         <h3>Answer quality</h3>
@@ -264,10 +265,6 @@
   </section>
 </main>
 
-<dialog id="reader" aria-label="The guide">
-  <form method="dialog"><button class="button secondary">Close</button></form>
-  <div id="reader-frame"></div>
-</dialog>
 
 </body>
 </html>

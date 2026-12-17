@@ -83,6 +83,7 @@ main > section { margin-bottom: 40px; }
 .source h2 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 .doc-title { font-size: 18px; font-weight: 650; line-height: 1.35; margin-bottom: 14px; }
 .doc-title span { display: block; font-size: 13px; font-weight: 400; color: var(--muted); }
+.credit { margin: 14px 0 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .details dl { margin-bottom: 12px; }
 .details dl div { display: flex; justify-content: space-between; gap: 16px; padding: 6px 0; border-bottom: 1px solid var(--line); font-size: 13px; }
 .details dt { color: var(--muted); }
@@ -193,10 +194,6 @@ textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; border-col
 .scores span { color: var(--muted); }
 
 
-dialog { width: min(920px, 94vw); height: 90vh; padding: 12px; border: 1px solid var(--line); border-radius: var(--radius); }
-dialog::backdrop { background: rgb(15 27 45 / 0.6); }
-dialog form { text-align: right; margin-bottom: 8px; }
-#reader-frame, #reader-frame iframe { width: 100%; height: calc(90vh - 76px); border: 0; }
 
 @media (max-width: 860px) {
   .overview, .details-grid, .result { grid-template-columns: minmax(0, 1fr); }

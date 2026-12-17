@@ -54,7 +54,7 @@ async function prepare(choice) {
 }
 
 /**
- * Embeds one passage of the guide and compares it with its stored vector, which was made on
+ * Embeds one passage of the manual and compares it with its stored vector, which was made on
  * the CPU. A GPU or driver that computes wrongly is caught here, before any question.
  */
 async function gpuAgrees(encoder, embedder, tokenizer) {

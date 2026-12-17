@@ -2,7 +2,6 @@
 
 import { citationParts } from '../lib/citations.js';
 import { byId, element, externalLink } from './dom.js';
-import { canEmbedGuide, openGuide, pageUrl } from './reader.js';
 
 /** One of the stages: 'embed', 'retrieve' or 'generate'. */
 export function stage(name, state, note) {
@@ -31,12 +30,13 @@ export function showError(message) {
 }
 
 export function showPassages(catalogue, { scores, top }) {
-  byId('passages').replaceChildren(...top.map((index, position) => passageItem(catalogue.chunks[index], scores[index], position)));
+  const pageUrl = (page) => `${catalogue.document.url}${page}.html`;
+  byId('passages').replaceChildren(...top.map((index, position) => passageItem(catalogue.chunks[index], scores[index], position, pageUrl)));
   byId('passages-note').hidden = false;
   byId('passages').scrollTop = 0;
 }
 
-function passageItem(chunk, score, position) {
+function passageItem(chunk, score, position, pageUrl) {
   const item = element('li', 'passage');
   item.id = `passage-${position + 1}`;
   item.style.animationDelay = `${position * 60}ms`;
@@ -48,13 +48,7 @@ function passageItem(chunk, score, position) {
   meter.style.setProperty('--score', Math.max(0, Math.min(1, score)));
   similarity.append(meter, element('span', '', score.toFixed(3)));
   similarity.title = 'Cosine similarity between the question and this passage';
-  meta.append(externalLink(`Page ${chunk.page} ↗`, pageUrl(chunk.page)));
-  if (canEmbedGuide()) {
-    const view = element('button', '', 'View here');
-    view.type = 'button';
-    view.onclick = () => openGuide(chunk.page);
-    meta.append(view);
-  }
+  meta.append(externalLink('Open in the manual ↗', pageUrl(chunk.page)));
   head.append(element('span', 'rank', String(position + 1)), element('span', 'crumb', chunk.section.slice(-2).join(' › ')), similarity);
   const text = element('p', 'passage-text clamped', chunk.text);
   const more = element('button', 'more', 'Show more');

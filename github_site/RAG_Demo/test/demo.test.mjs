@@ -17,7 +17,7 @@ const file = readFileSync(new URL('../data/catalogue.trag', import.meta.url));
 const catalogue = readCatalogue(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
 
 test('the committed catalogue is complete and its vectors are unit length', () => {
-  assert.equal(catalogue.chunks.length, 97);
+  assert.equal(catalogue.chunks.length, 477);
   for (let i = 0; i < catalogue.chunks.length; i++) {
     const vector = catalogue.vectors.subarray(i * 1024, (i + 1) * 1024);
     assert.ok(Math.abs(Math.hypot(...vector) - 1) < 1e-4);
@@ -26,7 +26,7 @@ test('the committed catalogue is complete and its vectors are unit length', () =
 });
 
 test('a chunk is its own nearest neighbour', () => {
-  for (const i of [0, 40, 96]) {
+  for (const i of [0, 240, 476]) {
     assert.equal(search(catalogue, catalogue.vectors.subarray(i * 1024, (i + 1) * 1024), 5).top[0], i);
   }
 });
