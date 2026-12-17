@@ -190,6 +190,9 @@ class Embedder:
         options = ort.SessionOptions()
         options.intra_op_num_threads = 8
         options.log_severity_level = 3
+        # float32 arithmetic in the int8 MatMuls, as onnxruntime-web computes, so passage vectors made here
+        # match the query vectors the page makes
+        options.add_session_config_entry("session.qdq_matmulnbits_accuracy_level", "0")
         model = (model_dir / "encoder.onnx").read_bytes() + hidden_state_patch(HIDDEN_TENSOR)
         self.session = ort.InferenceSession(model, options, providers=["CPUExecutionProvider"])
 
