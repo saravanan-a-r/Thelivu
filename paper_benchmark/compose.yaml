@@ -1,0 +1,16 @@
+# Elasticsearch for the passage indexes: one node, on this machine only, without authentication.
+# Start with:  docker compose -f paper_benchmark/compose.yaml up -d   (podman compose works the same way)
+services:
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:9.5.8
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - ES_JAVA_OPTS=-Xms4g -Xmx4g
+    ports:
+      - "127.0.0.1:9200:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+
+volumes:
+  elasticsearch-data:

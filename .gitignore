@@ -8,6 +8,7 @@
 !/README.md
 !/COMMERCIAL_LICENSE.md
 !/adapter/embedding_adapter/README.md
+!/paper_benchmark/README.md
 
 # ---------------------------------------------------------------------------
 # Corpora and generated data. These are rebuildable from the downloaders in

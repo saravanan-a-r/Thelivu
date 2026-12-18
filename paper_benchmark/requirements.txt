@@ -1,0 +1,26 @@
+# The versions the benchmark was run with. Install with: pip install -r paper_benchmark/requirements.txt
+# then, for the browser runs: playwright install chromium
+
+# Thelivu on ONNX Runtime, the servers and the clients
+onnxruntime==1.27.0
+# on an NVIDIA GPU with CUDA 12 instead: onnxruntime-gpu[cuda,cudnn]==1.26.0 (see the README)
+numpy==2.2.6
+tokenizers==0.22.2
+fastapi==0.141.1
+uvicorn==0.52.4
+websockets==17.0.1
+httpx==0.28.1
+anyio==4.14.2
+pydantic==2.13.4
+psutil==7.2.2
+huggingface_hub==1.24.0
+
+# Headless browser runs of the client-side setups
+playwright==1.62.0
+
+# The two-model setup and the bge index (bge-base-en-v1.5, Flan-T5, Qwen2.5)
+torch==2.6.0
+transformers==5.14.1
+
+# Unit tests
+pytest==9.1.1

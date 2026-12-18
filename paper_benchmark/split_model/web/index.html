@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Split Model Benchmark</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/common/page.css">
+</head>
+<body>
+  <main>
+    <h1>Setup 4: the model is split</h1>
+    <p>The browser runs the encoder and the first 18 decoder layers. The server searches the passages and runs the last 6 decoder layers.</p>
+    <div class="actions">
+      <button id="run" type="button" disabled>Run the questions</button>
+      <a id="save" hidden>Save the results</a>
+    </div>
+    <pre id="status" role="status">Loading…</pre>
+  </main>
+  <script type="module" src="client.js"></script>
+</body>
+</html>
